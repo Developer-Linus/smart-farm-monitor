@@ -34,6 +34,7 @@ Digicare Smart Farming is an end-to-end IoT system for tomato farmers that combi
 - **Manual watering** - large Start / Stop watering buttons that override automatic mode
 - **Agrovet finder** - finds nearby agrovets with Google Places (when an API key is set) and OpenStreetMap, shows them on a map, and opens turn-by-turn directions in Google Maps
 - **Sensor history charts** - trends over time, folded away under "History" for advanced users
+- **One farm per account** - each account links its own farm device with a private device key, and sees and controls only that device
 - **User authentication** - secure login and registration with hashed passwords
 
 ---
@@ -196,6 +197,8 @@ Both scripts handle everything automatically:
 
 Go to **<http://localhost:5000>** in your browser. Create an account on the landing page, then sign in to access the dashboard.
 
+A new account has no farm device yet, so the dashboard shows **Connect your farm device**. Click **Create device key** and copy the key (it starts with `dck_` and is shown only once). Then put it into your ESP32 firmware ([ESP32 Firmware Setup](#esp32-firmware-setup), step 3) or into the simulator ([Simulating Field Data](#simulating-field-data)). Readings appear on the dashboard as soon as the device sends them.
+
 ---
 
 ## Running in Development Mode
@@ -219,6 +222,14 @@ Open **<http://localhost:5173>** when using dev mode.
 ## Simulating Field Data
 
 If you do not have the ESP32 hardware yet, use the built-in simulator to send realistic sensor readings and synthetic leaf images to the backend.
+
+The simulator acts as your farm device, so it needs a device key. Sign in, create a key on the dashboard, and add it to `backend/.env`:
+
+```env
+DEVICE_KEY=dck_your-key-here
+```
+
+You can also set `DEVICE_KEY` as an environment variable, or pass `--key dck_...` to `demo_sender.py`. Without a key the simulator stops with a message telling you how to get one.
 
 **Run alongside the server:**
 
@@ -283,7 +294,10 @@ const char* WIFI_SSID     = "YOUR_WIFI_SSID";
 const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 const char* SERVER_IP     = "192.168.1.100";  // IP of the machine running Flask
 const int   SERVER_PORT   = 5000;
+const char* DEVICE_KEY    = "PASTE_YOUR_DEVICE_KEY_HERE";  // from the dashboard
 ```
+
+To get `DEVICE_KEY`, sign in to the dashboard and click **Create device key** (or **Replace device key** under **Farm device**). Each account has one device. If the key is rejected, the ESP32 prints `Sensor POST rejected: check DEVICE_KEY` on the serial monitor and keeps the pump off.
 
 To find the IP address of your machine:
 
@@ -379,6 +393,8 @@ All endpoints are prefixed with `/api/`.
 | POST | `/api/sensors` | Submit a sensor reading |
 | POST | `/api/leaf-image` | Submit a JPEG for disease detection |
 
+Both require the device key in an `X-Device-Key` header. Requests without a valid key get `401`. The reading or image is stored for the account that owns the key.
+
 **Sensor reading body:**
 
 ```json
@@ -405,9 +421,11 @@ All endpoints are prefixed with `/api/`.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| GET | `/api/status` | Latest sensor values, leaf result, and alerts |
-| GET | `/api/history` | Last 200 sensor readings |
-| POST | `/api/irrigation/toggle` | Manual irrigation control |
+| GET | `/api/device` | The account's farm device (`null` if none is linked) |
+| POST | `/api/device` | Create the device key, or replace it. Returns `device_key` once; the old key stops working |
+| GET | `/api/status` | Latest sensor values, leaf result, and alerts for the account's device (`device` is `null` if none is linked) |
+| GET | `/api/history` | Last 200 sensor readings of the account's device |
+| POST | `/api/irrigation/toggle` | Manual irrigation control for the account's device (`409` if none is linked) |
 | GET | `/api/agrovets?lat=..&lon=..` | Nearby agrovets from Google Places (daily-capped, cached per ~1 km area for an hour) |
 
 **Irrigation toggle body:**
@@ -467,6 +485,7 @@ DEBUG = False
 | `SECRET_KEY` | Signs login sessions. If not set, a development key is used: always set it in production. |
 | `GOOGLE_PLACES_API_KEY` | Enables Google Places in the agrovet finder (see Quick Start, step 2). |
 | `PLACES_DAILY_CAP` | Overrides the daily Google request limit (default 150). |
+| `DEVICE_KEY` | Used only by the simulator (`demo_sender.py`) to act as your farm device. |
 
 Example `backend/.env`:
 

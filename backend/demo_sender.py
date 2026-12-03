@@ -9,9 +9,16 @@ Usage:
   python demo_sender.py --scenario all   # all alerts at once
   python demo_sender.py --scenario healthy   # healthy leaf scan
   python demo_sender.py --scenario disease   # diseased leaf scan
+
+The simulator acts as your farm device, so it needs your device key: create
+one on the dashboard ("Connect your farm device"), then either
+  - add DEVICE_KEY=dck_... to backend/.env, or
+  - set the DEVICE_KEY environment variable, or
+  - pass --key dck_...
 """
 
 import io
+import os
 import sys
 import math
 import time
@@ -20,8 +27,11 @@ import argparse
 import requests
 from PIL import Image, ImageDraw, ImageFilter
 
+import config   # loads backend/.env into the environment
+
 SERVER = "http://localhost:5000"
 LEAF_INTERVAL = 30   # send a leaf image every N seconds
+HEADERS = {}         # set in main(): carries the device key
 
 
 # ---- leaf image generation -----------------------------------------------
@@ -72,7 +82,7 @@ def send_leaf(diseased: bool):
         r = requests.post(
             f"{SERVER}/api/leaf-image",
             data=img_bytes,
-            headers={"Content-Type": "image/jpeg"},
+            headers={"Content-Type": "image/jpeg", **HEADERS},
             timeout=10,
         )
         result = r.json().get("result", {})
@@ -90,7 +100,10 @@ def send_sensors(temp, hum, soil):
             "temperature":   round(temp, 1),
             "humidity":      round(hum, 1),
             "soil_moisture": round(soil, 1),
-        }, timeout=5)
+        }, headers=HEADERS, timeout=5)
+        if r.status_code == 401:
+            print("[SENSOR] Rejected: device key is missing or wrong. Create one on the dashboard.")
+            return
         resp = r.json()
         irrigate = resp.get("irrigate", False)
         tag = "[IRRIGATING]" if irrigate else ""
@@ -148,11 +161,19 @@ SCENARIOS = {
 # ---- main -----------------------------------------------------------------
 
 def main():
-    parser = argparse.ArgumentParser(description="Smart Farm demo data sender")
+    parser = argparse.ArgumentParser(description="Digicare demo data sender")
     parser.add_argument("--scenario", default="normal",
                         choices=list(SCENARIOS.keys()),
                         help="Simulation scenario (default: normal)")
+    parser.add_argument("--key", default=os.environ.get("DEVICE_KEY", ""),
+                        help="Device key from the dashboard (default: DEVICE_KEY env var or backend/.env)")
     args = parser.parse_args()
+
+    if not args.key.strip():
+        print("No device key. Sign in, click \"Create device key\" on the dashboard, then add\n"
+              "DEVICE_KEY=dck_... to backend/.env (or pass --key dck_...).")
+        sys.exit(1)
+    HEADERS["X-Device-Key"] = args.key.strip()
 
     gen, force_diseased = SCENARIOS[args.scenario]
 

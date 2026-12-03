@@ -6,6 +6,7 @@ import { useFarmData } from '../hooks/useFarmData'
 import FarmSummary from '../components/FarmSummary'
 import StatusTile from '../components/StatusTile'
 import IrrigationPanel from '../components/IrrigationPanel'
+import { DeviceSetup, DeviceSettings } from '../components/DevicePanel'
 import {
   soilStatus, tempStatus, airStatus, deviceState, timeAgo, buildSummary,
 } from '../lib/farmStatus'
@@ -35,6 +36,25 @@ export default function Dashboard() {
   const { status, history, online, toggleIrrigation } = useFarmData()
   const now = useNow()
   const [showHistory, setShowHistory] = useState(false)
+  const [newKey, setNewKey] = useState(null)       // shown once, right after creating/replacing
+  const [keyBusy, setKeyBusy] = useState(false)
+  const [keyError, setKeyError] = useState('')
+
+  async function createKey() {
+    setKeyBusy(true)
+    setKeyError('')
+    try {
+      const res = await fetch('/api/device', { method: 'POST' })
+      if (!res.ok) throw new Error('HTTP ' + res.status)
+      const data = await res.json()
+      setNewKey(data.device_key)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    } catch {
+      setKeyError('Could not create a key. Check your connection and try again.')
+    } finally {
+      setKeyBusy(false)
+    }
+  }
 
   async function logout() {
     try {
@@ -48,6 +68,9 @@ export default function Dashboard() {
   const { temperature: temp, humidity: hum, soil_moisture: soil,
           irrigation_on, irrigation_auto, last_updated, leaf_result, leaf_image_b64 } = status
 
+  // status.device: undefined until the first poll, null when no device is linked.
+  const farmDevice = status.device
+  const noDevice = online && farmDevice === null
   const device = deviceState(online, last_updated, now)
   const hasReadings = device === 'live' || device === 'device_offline'
   const summary = buildSummary({
@@ -67,9 +90,10 @@ export default function Dashboard() {
         </div>
         <span className="text-xs sm:text-sm text-slate-600 flex items-center gap-1.5 shrink-0">
           <span className={`w-2.5 h-2.5 rounded-full ${device === 'live' ? 'bg-green-500' : 'bg-red-500'}`} />
-          {device === 'live' || device === 'device_offline'
-            ? `Updated ${timeAgo(last_updated, now)}`
-            : device === 'waiting' ? 'Waiting for device' : 'Offline'}
+          {noDevice ? 'No device linked'
+            : device === 'live' || device === 'device_offline'
+              ? `Updated ${timeAgo(last_updated, now)}`
+              : device === 'waiting' ? 'Waiting for device' : 'Offline'}
         </span>
         <a
           href="/"
@@ -90,9 +114,19 @@ export default function Dashboard() {
       </header>
 
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-5 flex flex-col gap-5">
-        <FarmSummary summary={summary} />
+        {(noDevice || newKey) && (
+          <DeviceSetup
+            newKey={newKey}
+            onCreate={createKey}
+            onDone={() => setNewKey(null)}
+            busy={keyBusy}
+            error={keyError}
+          />
+        )}
 
-        {hasReadings && (
+        {!noDevice && <FarmSummary summary={summary} />}
+
+        {!noDevice && hasReadings && (
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <StatusTile
               icon={<Sprout size={32} />} label="Soil"
@@ -112,15 +146,19 @@ export default function Dashboard() {
           </div>
         )}
 
-        <IrrigationPanel
-          irrigationOn={irrigation_on}
-          irrigationAuto={irrigation_auto}
-          onToggle={toggleIrrigation}
-        />
+        {!noDevice && (
+          <IrrigationPanel
+            irrigationOn={irrigation_on}
+            irrigationAuto={irrigation_auto}
+            onToggle={toggleIrrigation}
+          />
+        )}
 
-        <Suspense fallback={loadingBox('Loading plant health…')}>
-          <LeafPanel leafResult={leaf_result} leafImageB64={leaf_image_b64} />
-        </Suspense>
+        {!noDevice && (
+          <Suspense fallback={loadingBox('Loading plant health…')}>
+            <LeafPanel leafResult={leaf_result} leafImageB64={leaf_image_b64} />
+          </Suspense>
+        )}
 
         <div id="agrovets" className="scroll-mt-24">
           <Suspense fallback={loadingBox('Loading map…')}>
@@ -128,7 +166,7 @@ export default function Dashboard() {
           </Suspense>
         </div>
 
-        <section className="bg-white rounded-2xl shadow">
+        {!noDevice && <section className="bg-white rounded-2xl shadow">
           <button
             onClick={() => setShowHistory(v => !v)}
             aria-expanded={showHistory}
@@ -147,7 +185,11 @@ export default function Dashboard() {
               </Suspense>
             </div>
           )}
-        </section>
+        </section>}
+
+        {farmDevice && (
+          <DeviceSettings device={farmDevice} now={now} onReplace={createKey} busy={keyBusy} />
+        )}
       </main>
 
       <footer className="text-center py-3 text-xs text-slate-500 bg-white border-t border-slate-100">

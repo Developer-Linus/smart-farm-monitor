@@ -25,7 +25,7 @@ const FEATURES = [
 ]
 
 const STEPS = [
-  { Icon: Cpu,       number: '01', title: 'Connect your ESP32',         desc: 'Flash the Arduino sketch to your ESP32-CAM. It connects to WiFi and starts posting sensor data immediately.' },
+  { Icon: Cpu,       number: '01', title: 'Connect your ESP32',         desc: 'Create a device key on your dashboard, add it to the Arduino sketch and flash it to your ESP32-CAM. It connects to Wi-Fi and sends readings to your account only.' },
   { Icon: ScanSearch,number: '02', title: 'AI analyses your farm',      desc: 'The Flask backend runs TFLite inference on every leaf image and checks each sensor reading against set limits for soil moisture, temperature and humidity.' },
   { Icon: Zap,       number: '03', title: 'Know what to do',            desc: 'Your dashboard tells you in plain words what needs attention, runs the irrigation pump, and keeps a history of your readings.' },
 ]

@@ -1,17 +1,21 @@
 """
 Smart Farm Backend – Flask API
 Endpoints:
-  POST /api/sensors          – ESP32 posts sensor data
-  POST /api/leaf-image       – ESP32 posts a JPEG for disease detection
-  GET  /api/status           – dashboard polls current state
-  GET  /api/history          – last N sensor readings
-  GET  /api/irrigation/toggle – manual irrigation toggle (from dashboard)
+  POST /api/sensors          – ESP32 posts sensor data (X-Device-Key header)
+  POST /api/leaf-image       – ESP32 posts a JPEG for disease detection (X-Device-Key header)
+  GET  /api/device           – the signed-in user's farm device, if linked
+  POST /api/device           – create the user's device key, or replace it
+  GET  /api/status           – dashboard polls current state of the user's device
+  GET  /api/history          – last N sensor readings of the user's device
+  POST /api/irrigation/toggle – manual irrigation toggle (from dashboard)
   GET  /api/agrovets         – nearby agrovets from Google Places (daily-capped)
   GET  /                     – serves the farmer dashboard
 """
 
 import os
 import json
+import hashlib
+import secrets
 import threading
 from collections import deque
 from datetime import datetime
@@ -20,7 +24,7 @@ from functools import wraps
 import base64
 
 import numpy as np
-from flask import Flask, request, jsonify, send_from_directory, session, redirect
+from flask import Flask, request, jsonify, send_from_directory, session, redirect, g
 from flask_cors import CORS
 from werkzeug.security import generate_password_hash, check_password_hash
 from PIL import Image
@@ -48,29 +52,55 @@ app = Flask(__name__, static_folder=FRONTEND_DIR)
 app.secret_key = config.SECRET_KEY
 CORS(app, supports_credentials=True, origins=["http://localhost:5173", "http://127.0.0.1:5173"])
 
-# ── Shared state (thread-safe via lock) ───────────────────────────────────────
-state_lock = threading.Lock()
-farm_state = {
-    "temperature":    None,
-    "humidity":       None,
-    "soil_moisture":  None,
-    "irrigation_on":  False,
-    "irrigation_auto": True,
-    "last_updated":   None,
-    "leaf_result":    None,   # latest disease detection result
-    "leaf_image_b64": None,
-    "alerts":         [],
-}
-sensor_history = deque(maxlen=config.MAX_HISTORY_RECORDS)
-
-# ── Initialise database and pre-load history ───────────────────────────────────
+# ── Initialise database ────────────────────────────────────────────────────────
 db.init_db()
-for _row in db.get_sensor_history(config.MAX_HISTORY_RECORDS):
-    sensor_history.append(_row)
+
+# ── Per-device state (thread-safe via lock) ───────────────────────────────────
+# Each farm device has its own live state and recent history, kept in memory
+# and loaded from the database the first time the device is used.
+state_lock = threading.Lock()
+device_states = {}    # device_id -> state dict
+device_history = {}   # device_id -> deque of recent readings
+
+
+def _new_state():
+    return {
+        "temperature":     None,
+        "humidity":        None,
+        "soil_moisture":   None,
+        "irrigation_on":   False,
+        "irrigation_auto": True,
+        "last_updated":    None,
+        "leaf_result":     None,   # latest disease detection result
+        "leaf_image_b64":  None,
+        "alerts":          [],
+    }
+
+
+def get_state(device_id):
+    """Return the device's live state, loading it on first use. Call with state_lock held."""
+    state = device_states.get(device_id)
+    if state is not None:
+        return state
+    state = _new_state()
+    history = deque(db.get_sensor_history(device_id, config.MAX_HISTORY_RECORDS),
+                    maxlen=config.MAX_HISTORY_RECORDS)
+    if history:
+        last = history[-1]
+        state.update(temperature=last["temperature"], humidity=last["humidity"],
+                     soil_moisture=last["soil_moisture"], last_updated=last["timestamp"])
+    scan = db.get_latest_leaf_scan(device_id)
+    if scan:
+        state["leaf_result"] = {k: scan[k] for k in ("disease", "confidence", "healthy", "all_scores")}
+        state["leaf_image_b64"] = scan["image_b64"]
+    device_states[device_id] = state
+    device_history[device_id] = history
+    return state
 
 # ── Load TFLite model ──────────────────────────────────────────────────────────
 interpreter = None
 labels = {}
+inference_lock = threading.Lock()
 
 def load_model():
     global interpreter, labels
@@ -101,6 +131,37 @@ def login_required(f):
     return decorated
 
 
+def hash_device_key(key: str) -> str:
+    # Keys are long random tokens, so a fast hash is enough to keep them
+    # unusable if the database leaks.
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
+
+
+def device_required(f):
+    """For ESP32 endpoints: the X-Device-Key header must match a linked device."""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        key = request.headers.get("X-Device-Key", "").strip()
+        device = db.get_device_by_key_hash(hash_device_key(key)) if key else None
+        if device is None:
+            return jsonify({"error": "Missing or invalid device key"}), 401
+        g.device = device
+        return f(*args, **kwargs)
+    return decorated
+
+
+def current_device():
+    """The signed-in user's device, or None if they have not linked one."""
+    return db.get_device_by_user(session["user_id"])
+
+
+def device_info(device):
+    if device is None:
+        return None
+    return {"key_hint": device["key_hint"], "created_at": device["created_at"],
+            "last_seen": device["last_seen"]}
+
+
 # ── Helpers ────────────────────────────────────────────────────────────────────
 def run_inference(image_bytes: bytes) -> dict:
     """Run leaf disease inference on raw JPEG bytes."""
@@ -112,11 +173,13 @@ def run_inference(image_bytes: bytes) -> dict:
     arr = np.array(img, dtype=np.float32) / 255.0
     arr = np.expand_dims(arr, axis=0)
 
-    inp  = interpreter.get_input_details()
-    out  = interpreter.get_output_details()
-    interpreter.set_tensor(inp[0]["index"], arr)
-    interpreter.invoke()
-    preds = interpreter.get_tensor(out[0]["index"])[0]
+    # One interpreter is shared by all devices and is not thread-safe.
+    with inference_lock:
+        inp  = interpreter.get_input_details()
+        out  = interpreter.get_output_details()
+        interpreter.set_tensor(inp[0]["index"], arr)
+        interpreter.invoke()
+        preds = interpreter.get_tensor(out[0]["index"])[0]
 
     idx        = int(np.argmax(preds))
     confidence = float(preds[idx])
@@ -147,13 +210,10 @@ def evaluate_sensors(temp, humidity, moisture) -> list:
     return alerts
 
 
-def auto_irrigate(moisture):
-    """Decide irrigation state based on soil moisture."""
-    with state_lock:
-        if not farm_state["irrigation_auto"]:
-            return
-        if moisture is not None:
-            farm_state["irrigation_on"] = moisture < config.SOIL_MOISTURE_LOW
+def auto_irrigate(state, moisture):
+    """Decide irrigation state based on soil moisture. Call with state_lock held."""
+    if state["irrigation_auto"] and moisture is not None:
+        state["irrigation_on"] = moisture < config.SOIL_MOISTURE_LOW
 
 
 # ── Routes ─────────────────────────────────────────────────────────────────────
@@ -227,6 +287,7 @@ def me():
 
 
 @app.route("/api/sensors", methods=["POST"])
+@device_required
 def receive_sensors():
     """
     ESP32 posts JSON:
@@ -234,16 +295,16 @@ def receive_sensors():
     soil_moisture is 0-100 % (map raw ADC in firmware)
     """
     data = request.get_json(force=True, silent=True)
-    if not data:
+    if not isinstance(data, dict) or not data:
         return jsonify({"error": "Invalid JSON"}), 400
 
+    device_id = g.device["id"]
     temp     = data.get("temperature")
     humidity = data.get("humidity")
     moisture = data.get("soil_moisture")
     ts       = datetime.now().isoformat()
 
     alerts = evaluate_sensors(temp, humidity, moisture)
-    auto_irrigate(moisture)
 
     record = {
         "timestamp":    ts,
@@ -252,16 +313,23 @@ def receive_sensors():
         "soil_moisture": moisture,
     }
 
-    db.add_sensor_reading(ts, temp, humidity, moisture)
+    # Load the device's state before saving, so the new reading isn't both
+    # loaded from the database and appended below.
+    with state_lock:
+        get_state(device_id)
+    db.add_sensor_reading(device_id, ts, temp, humidity, moisture)
+    db.touch_device(device_id, ts)
 
     with state_lock:
-        farm_state["temperature"]   = temp
-        farm_state["humidity"]      = humidity
-        farm_state["soil_moisture"] = moisture
-        farm_state["last_updated"]  = ts
-        farm_state["alerts"]        = alerts
-        sensor_history.append(record)
-        irrigation_cmd = farm_state["irrigation_on"]
+        state = get_state(device_id)
+        auto_irrigate(state, moisture)
+        state["temperature"]   = temp
+        state["humidity"]      = humidity
+        state["soil_moisture"] = moisture
+        state["last_updated"]  = ts
+        state["alerts"]        = alerts
+        device_history[device_id].append(record)
+        irrigation_cmd = state["irrigation_on"]
 
     return jsonify({
         "status":       "ok",
@@ -271,6 +339,7 @@ def receive_sensors():
 
 
 @app.route("/api/leaf-image", methods=["POST"])
+@device_required
 def receive_leaf_image():
     """
     ESP32 posts raw JPEG bytes (Content-Type: image/jpeg)
@@ -291,7 +360,11 @@ def receive_leaf_image():
     b64    = base64.b64encode(image_bytes).decode("utf-8")
     ts     = datetime.now().isoformat()
 
+    device_id = g.device["id"]
+    with state_lock:
+        get_state(device_id)   # load before saving, as for sensor readings
     db.add_leaf_scan(
+        device_id=device_id,
         timestamp=ts,
         disease=result.get("disease"),
         confidence=result.get("confidence"),
@@ -301,41 +374,80 @@ def receive_leaf_image():
     )
 
     with state_lock:
-        farm_state["leaf_result"]    = result
-        farm_state["leaf_image_b64"] = b64
+        state = get_state(device_id)
+        state["leaf_result"]    = result
+        state["leaf_image_b64"] = b64
 
     return jsonify({"status": "ok", "result": result})
+
+
+@app.route("/api/device", methods=["GET"])
+@login_required
+def get_device():
+    return jsonify({"device": device_info(current_device())})
+
+
+@app.route("/api/device", methods=["POST"])
+@login_required
+def create_device_key():
+    """Create the user's farm device, or replace its key. The key is returned
+    only here, once; the server keeps just its hash. A replaced key stops
+    working immediately."""
+    key  = "dck_" + secrets.token_urlsafe(24)
+    device = db.save_device_key(
+        user_id=session["user_id"],
+        key_hash=hash_device_key(key),
+        key_hint=key[-4:],
+        now=datetime.now().isoformat(),
+    )
+    return jsonify({"device": device_info(device), "device_key": key}), 201
 
 
 @app.route("/api/status", methods=["GET"])
 @login_required
 def get_status():
-    """Dashboard polls this every few seconds."""
+    """Dashboard polls this every few seconds. `device` is null until the
+    user links a farm device."""
+    device = current_device()
+    if device is None:
+        return jsonify({**_new_state(), "device": None})
     with state_lock:
-        return jsonify(dict(farm_state))
+        state = dict(get_state(device["id"]))
+    state["device"] = device_info(device)
+    return jsonify(state)
 
 
 @app.route("/api/history", methods=["GET"])
 @login_required
 def get_history():
+    device = current_device()
+    if device is None:
+        return jsonify([])
     with state_lock:
-        return jsonify(list(sensor_history))
+        get_state(device["id"])
+        return jsonify(list(device_history[device["id"]]))
 
 
 @app.route("/api/irrigation/toggle", methods=["POST"])
 @login_required
 def toggle_irrigation():
     """Manual override from dashboard."""
-    data = request.get_json(force=True, silent=True) or {}
+    device = current_device()
+    if device is None:
+        return jsonify({"error": "No farm device is linked to this account."}), 409
+    data = request.get_json(force=True, silent=True)
+    if not isinstance(data, dict):
+        data = {}
     with state_lock:
+        state = get_state(device["id"])
         if "auto" in data:
-            farm_state["irrigation_auto"] = bool(data["auto"])
+            state["irrigation_auto"] = bool(data["auto"])
         if "on" in data:
-            farm_state["irrigation_on"]   = bool(data["on"])
-            farm_state["irrigation_auto"] = False   # manual overrides auto
+            state["irrigation_on"]   = bool(data["on"])
+            state["irrigation_auto"] = False   # manual overrides auto
         return jsonify({
-            "irrigation_on":   farm_state["irrigation_on"],
-            "irrigation_auto": farm_state["irrigation_auto"],
+            "irrigation_on":   state["irrigation_on"],
+            "irrigation_auto": state["irrigation_auto"],
         })
 
 

@@ -1,6 +1,6 @@
 """
 SQLite database helpers for Smart Farm.
-Tables: users, sensor_readings, leaf_scans
+Tables: users, devices, sensor_readings, leaf_scans, api_usage
 """
 
 import sqlite3
@@ -43,6 +43,15 @@ def init_db():
                 image_b64  TEXT
             );
 
+            CREATE TABLE IF NOT EXISTS devices (
+                id         INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id    INTEGER NOT NULL UNIQUE REFERENCES users(id),
+                key_hash   TEXT    NOT NULL UNIQUE,
+                key_hint   TEXT    NOT NULL,
+                created_at TEXT    NOT NULL,
+                last_seen  TEXT
+            );
+
             CREATE TABLE IF NOT EXISTS api_usage (
                 day   TEXT    NOT NULL,
                 api   TEXT    NOT NULL,
@@ -50,6 +59,46 @@ def init_db():
                 PRIMARY KEY (day, api)
             );
         """)
+        # Older databases predate devices: readings and scans had no owner.
+        # Those old rows keep device_id NULL and are not shown to anyone.
+        for table in ("sensor_readings", "leaf_scans"):
+            cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})")]
+            if "device_id" not in cols:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN device_id INTEGER REFERENCES devices(id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_readings_device ON sensor_readings (device_id, id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_scans_device ON leaf_scans (device_id, id)")
+
+
+# ── Devices ────────────────────────────────────────────────────────────────────
+# One farm device per user. Only a hash of the device key is stored.
+
+def save_device_key(user_id, key_hash, key_hint, now):
+    """Create the user's device, or give the existing one a new key."""
+    with get_db() as conn:
+        conn.execute(
+            "INSERT INTO devices (user_id, key_hash, key_hint, created_at) VALUES (?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET key_hash = excluded.key_hash, key_hint = excluded.key_hint",
+            (user_id, key_hash, key_hint, now),
+        )
+        row = conn.execute("SELECT * FROM devices WHERE user_id = ?", (user_id,)).fetchone()
+        return dict(row)
+
+
+def get_device_by_user(user_id):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM devices WHERE user_id = ?", (user_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def get_device_by_key_hash(key_hash):
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM devices WHERE key_hash = ?", (key_hash,)).fetchone()
+        return dict(row) if row else None
+
+
+def touch_device(device_id, now):
+    with get_db() as conn:
+        conn.execute("UPDATE devices SET last_seen = ? WHERE id = ?", (now, device_id))
 
 
 # ── External API usage (daily caps) ────────────────────────────────────────────
@@ -95,30 +144,44 @@ def get_user_by_id(user_id):
 
 # ── Sensor readings ────────────────────────────────────────────────────────────
 
-def add_sensor_reading(timestamp, temperature, humidity, soil_moisture):
+def add_sensor_reading(device_id, timestamp, temperature, humidity, soil_moisture):
     with get_db() as conn:
         conn.execute(
-            "INSERT INTO sensor_readings (timestamp, temperature, humidity, soil_moisture) VALUES (?,?,?,?)",
-            (timestamp, temperature, humidity, soil_moisture),
+            "INSERT INTO sensor_readings (device_id, timestamp, temperature, humidity, soil_moisture) "
+            "VALUES (?,?,?,?,?)",
+            (device_id, timestamp, temperature, humidity, soil_moisture),
         )
 
 
-def get_sensor_history(limit=200):
+def get_sensor_history(device_id, limit=200):
     with get_db() as conn:
         rows = conn.execute(
             "SELECT timestamp, temperature, humidity, soil_moisture "
-            "FROM sensor_readings ORDER BY id DESC LIMIT ?",
-            (limit,),
+            "FROM sensor_readings WHERE device_id = ? ORDER BY id DESC LIMIT ?",
+            (device_id, limit),
         ).fetchall()
     return [dict(r) for r in reversed(rows)]
 
 
 # ── Leaf scans ─────────────────────────────────────────────────────────────────
 
-def add_leaf_scan(timestamp, disease, confidence, healthy, all_scores, image_b64):
+def add_leaf_scan(device_id, timestamp, disease, confidence, healthy, all_scores, image_b64):
     with get_db() as conn:
         conn.execute(
-            "INSERT INTO leaf_scans (timestamp, disease, confidence, healthy, all_scores, image_b64) "
-            "VALUES (?,?,?,?,?,?)",
-            (timestamp, disease, confidence, int(healthy), json.dumps(all_scores), image_b64),
+            "INSERT INTO leaf_scans (device_id, timestamp, disease, confidence, healthy, all_scores, image_b64) "
+            "VALUES (?,?,?,?,?,?,?)",
+            (device_id, timestamp, disease, confidence, int(healthy), json.dumps(all_scores), image_b64),
         )
+
+
+def get_latest_leaf_scan(device_id):
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT * FROM leaf_scans WHERE device_id = ? ORDER BY id DESC LIMIT 1", (device_id,)
+        ).fetchone()
+    if not row:
+        return None
+    scan = dict(row)
+    scan["all_scores"] = json.loads(scan["all_scores"] or "{}")
+    scan["healthy"] = bool(scan["healthy"])
+    return scan

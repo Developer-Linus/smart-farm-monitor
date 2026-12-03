@@ -28,6 +28,11 @@ const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 const char* SERVER_IP   = "192.168.1.100";   // IP of the PC running Flask
 const int   SERVER_PORT = 5000;
 
+// ── Device key ────────────────────────────────────────────────────────────────
+// Create it on the dashboard ("Connect your farm device") and paste it here.
+// It links this device to your account. Keep it private.
+const char* DEVICE_KEY  = "PASTE_YOUR_DEVICE_KEY_HERE";
+
 // ── Pin definitions ───────────────────────────────────────────────────────────
 #define DHT_PIN          13
 #define DHT_TYPE         DHT22
@@ -135,6 +140,7 @@ void sendSensorData(float temp, float hum, int soilPct) {
   String url = String("http://") + SERVER_IP + ":" + SERVER_PORT + "/api/sensors";
   http.begin(url);
   http.addHeader("Content-Type", "application/json");
+  http.addHeader("X-Device-Key", DEVICE_KEY);
 
   StaticJsonDocument<128> doc;
   doc["temperature"]   = temp;
@@ -145,7 +151,11 @@ void sendSensorData(float temp, float hum, int soilPct) {
   serializeJson(doc, body);
 
   int code = http.POST(body);
-  if (code > 0) {
+  if (code == 401) {
+    // Pump stays off: the server only sends pump commands to a linked device.
+    digitalWrite(RELAY_PIN, HIGH);
+    Serial.println("Sensor POST rejected: check DEVICE_KEY (create one on the dashboard)");
+  } else if (code > 0) {
     String resp = http.getString();
     Serial.println("Sensor POST " + String(code) + ": " + resp);
 
@@ -177,6 +187,7 @@ void sendLeafImage() {
   http.begin(url);
   http.addHeader("Content-Type", "image/jpeg");
   http.addHeader("Content-Length", String(fb->len));
+  http.addHeader("X-Device-Key", DEVICE_KEY);
 
   int code = http.POST(fb->buf, fb->len);
   if (code > 0) {
