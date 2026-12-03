@@ -33,9 +33,17 @@ $Root     = $PSScriptRoot
 $Backend  = Join-Path $Root "backend"
 $Frontend = Join-Path $Root "frontend"
 $ModelDir = Join-Path $Root "model\saved_model"
-$Venv     = Join-Path $Backend "venv"
+# Use an existing backend\.venv (e.g. made by uv) or legacy backend\venv;
+# otherwise a new one is created at backend\.venv.
+if (Test-Path (Join-Path $Backend ".venv")) {
+    $Venv = Join-Path $Backend ".venv"
+} elseif (Test-Path (Join-Path $Backend "venv")) {
+    $Venv = Join-Path $Backend "venv"
+} else {
+    $Venv = Join-Path $Backend ".venv"
+}
+$VenvName = Split-Path $Venv -Leaf
 $VenvPy   = Join-Path $Venv "Scripts\python.exe"
-$VenvPip  = Join-Path $Venv "Scripts\pip.exe"
 $TFLite   = Join-Path $ModelDir "tomato_disease.tflite"
 $H5       = Join-Path $ModelDir "best_model.h5"
 
@@ -79,10 +87,14 @@ OK "Python $PyVer"
 # ── 2. Python venv + packages ─────────────────────────────────────────────────
 HDR "[ 2 / 6 ]  Python environment"
 
+$HasUv = [bool](Get-Command uv -ErrorAction SilentlyContinue)
+
 if (-not (Test-Path $Venv)) {
-    INFO "Creating virtualenv at backend\venv ..."
-    & $PythonCmd -m venv $Venv
+    INFO "Creating virtualenv at backend\$VenvName ..."
+    if ($HasUv) { & uv venv --quiet $Venv } else { & $PythonCmd -m venv $Venv }
+    if ($LASTEXITCODE -ne 0) { DIE "Failed to create virtualenv." }
 }
+OK "Using virtualenv backend\$VenvName"
 
 $CheckImports = "import flask, flask_cors, numpy, PIL, werkzeug, tensorflow"
 $AlreadyInstalled = & $VenvPy -c $CheckImports 2>$null
@@ -90,8 +102,18 @@ if ($LASTEXITCODE -eq 0) {
     OK "Python packages already installed"
 } else {
     INFO "Installing backend packages (first run may take a few minutes) ..."
-    & $VenvPip install --quiet --upgrade pip
-    & $VenvPip install --quiet -r (Join-Path $Backend "requirements.txt")
+    $Requirements = Join-Path $Backend "requirements.txt"
+    # uv-made venvs have no pip, so install through uv when pip is missing.
+    & $VenvPy -m pip --version 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        & $VenvPy -m pip install --quiet --upgrade pip
+        & $VenvPy -m pip install --quiet -r $Requirements
+    } elseif ($HasUv) {
+        & uv pip install --quiet --python $VenvPy -r $Requirements
+    } else {
+        DIE "No pip in backend\$VenvName and uv not found. Install uv or recreate the venv."
+    }
+    if ($LASTEXITCODE -ne 0) { DIE "Failed to install backend packages." }
     OK "Backend packages installed"
 }
 

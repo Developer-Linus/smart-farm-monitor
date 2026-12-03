@@ -26,7 +26,15 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BACKEND="$ROOT/backend"
 FRONTEND="$ROOT/frontend"
 MODEL_DIR="$ROOT/model/saved_model"
-VENV="$BACKEND/venv"
+# Use an existing backend/.venv (e.g. made by uv) or legacy backend/venv;
+# otherwise a new one is created at backend/.venv.
+if [[ -d "$BACKEND/.venv" ]]; then
+  VENV="$BACKEND/.venv"
+elif [[ -d "$BACKEND/venv" ]]; then
+  VENV="$BACKEND/venv"
+else
+  VENV="$BACKEND/.venv"
+fi
 TFLITE="$MODEL_DIR/tomato_disease.tflite"
 H5="$MODEL_DIR/best_model.h5"
 
@@ -86,22 +94,36 @@ ok "Python $PY_VER"
 hdr "[ 2 / 6 ]  Python environment"
 
 if [[ ! -d "$VENV" ]]; then
-  info "Creating virtualenv at backend/venv …"
-  $PYTHON -m venv "$VENV" || { echo "ERROR: Failed to create virtualenv. Install python3-venv and retry."; exit 1; }
+  info "Creating virtualenv at backend/${VENV##*/} …"
+  if command -v uv &>/dev/null; then
+    uv venv --quiet "$VENV" || die "uv failed to create the virtualenv."
+  else
+    $PYTHON -m venv "$VENV" || die "Failed to create virtualenv. Install python3-venv (or uv) and retry."
+  fi
 fi
+ok "Using virtualenv backend/${VENV##*/}"
 # shellcheck disable=SC1091
 if [[ -f "$VENV/bin/activate" ]]; then
   source "$VENV/bin/activate"
+  PYTHON="$VENV/bin/python"
 else
   source "$VENV/Scripts/activate"
+  PYTHON="$VENV/Scripts/python"
 fi
 
 if $PYTHON -c "import flask, flask_cors, numpy, PIL, werkzeug, tensorflow" &>/dev/null 2>&1; then
   ok "Python packages already installed"
 else
   info "Installing backend packages (first run may take a few minutes) …"
-  pip install --quiet --upgrade pip
-  pip install --quiet -r "$BACKEND/requirements.txt"
+  # uv-made venvs have no pip, so install through uv when pip is missing.
+  if $PYTHON -m pip --version &>/dev/null; then
+    $PYTHON -m pip install --quiet --upgrade pip
+    $PYTHON -m pip install --quiet -r "$BACKEND/requirements.txt"
+  elif command -v uv &>/dev/null; then
+    uv pip install --quiet --python "$PYTHON" -r "$BACKEND/requirements.txt"
+  else
+    die "No pip in backend/${VENV##*/} and uv not found. Install uv or recreate the venv."
+  fi
   ok "Backend packages installed"
 fi
 

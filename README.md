@@ -227,7 +227,7 @@ If you do not have the ESP32 hardware yet, use the built-in simulator to send re
 
 ```bash
 cd backend
-source venv/bin/activate
+source .venv/bin/activate   # or venv/bin/activate on older setups
 python demo_sender.py --scenario dry
 ```
 
