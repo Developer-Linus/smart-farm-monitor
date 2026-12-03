@@ -1,41 +1,62 @@
-import { memo } from 'react'
-
-const SOIL_LOW = 30
+import { memo, useState } from 'react'
+import { ShowerHead } from 'lucide-react'
 
 const IrrigationPanel = memo(function IrrigationPanel({ irrigationOn, irrigationAuto, onToggle }) {
+  const [busy, setBusy] = useState(false)
+
+  async function send(payload) {
+    setBusy(true)
+    try { await onToggle(payload) } finally { setBusy(false) }
+  }
+
   return (
-    <section className="bg-white rounded-xl shadow p-5">
-      <h2 className="text-base font-semibold text-green-700 mb-4">Irrigation Control</h2>
-      <div className="flex flex-wrap items-center gap-4">
-        <label className="flex items-center gap-2 cursor-pointer select-none font-semibold text-sm">
-          <div
-            className={`relative w-11 h-6 rounded-full transition-colors ${irrigationAuto ? 'bg-green-400' : 'bg-slate-300'}`}
-            onClick={() => onToggle({ auto: !irrigationAuto })}
-          >
-            <span
-              className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-all ${irrigationAuto ? 'left-6' : 'left-1'}`}
-            />
-          </div>
-          Auto Mode
-        </label>
+    <section className="bg-white rounded-2xl shadow p-5">
+      <h2 className="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
+        <ShowerHead size={22} className="text-blue-600" /> Watering
+      </h2>
+
+      <div className={`rounded-xl px-4 py-3 mb-4 text-lg font-semibold ${irrigationOn ? 'bg-blue-50 text-blue-800' : 'bg-slate-50 text-slate-700'}`}>
+        {irrigationOn ? '💧 Watering is ON' : 'Watering is OFF'}
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 mb-4">
         <button
-          className="px-4 py-2 rounded-lg bg-blue-700 text-white font-semibold text-sm hover:opacity-85"
-          onClick={() => onToggle({ on: true, auto: false })}
+          className="py-4 rounded-xl bg-blue-600 text-white font-bold text-base hover:bg-blue-700 disabled:opacity-50"
+          onClick={() => send({ on: true, auto: false })}
+          disabled={busy || irrigationOn}
         >
-          Turn ON
+          Start watering
         </button>
         <button
-          className="px-4 py-2 rounded-lg bg-slate-500 text-white font-semibold text-sm hover:opacity-85"
-          onClick={() => onToggle({ on: false, auto: false })}
+          className="py-4 rounded-xl bg-slate-600 text-white font-bold text-base hover:bg-slate-700 disabled:opacity-50"
+          onClick={() => send({ on: false, auto: false })}
+          disabled={busy || !irrigationOn}
         >
-          Turn OFF
+          Stop watering
         </button>
       </div>
-      <p className="text-xs text-slate-500 mt-3">
-        {irrigationAuto
-          ? `Auto mode: irrigation activates when soil moisture < ${SOIL_LOW}%`
-          : 'Manual mode: use buttons to control irrigation'}
-      </p>
+
+      <button
+        role="switch"
+        aria-checked={irrigationAuto}
+        onClick={() => send({ auto: !irrigationAuto })}
+        disabled={busy}
+        className="w-full flex items-center gap-3 text-left rounded-xl border border-slate-200 px-4 py-3 hover:bg-slate-50 disabled:opacity-50"
+      >
+        <span className={`relative w-12 h-7 rounded-full shrink-0 transition-colors ${irrigationAuto ? 'bg-green-500' : 'bg-slate-300'}`}>
+          <span className={`absolute top-1 w-5 h-5 bg-white rounded-full shadow transition-all ${irrigationAuto ? 'left-6' : 'left-1'}`} />
+        </span>
+        <span>
+          <span className="block font-semibold text-slate-800">
+            Automatic watering is {irrigationAuto ? 'ON' : 'OFF'}
+          </span>
+          <span className="block text-sm text-slate-600">
+            {irrigationAuto
+              ? 'The system waters by itself when the soil gets dry.'
+              : 'You control watering with the buttons above.'}
+          </span>
+        </span>
+      </button>
     </section>
   )
 })

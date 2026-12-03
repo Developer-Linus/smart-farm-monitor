@@ -1,0 +1,40 @@
+import { memo } from 'react'
+import { CheckCircle, AlertTriangle, WifiOff } from 'lucide-react'
+import { TONE } from '../lib/tones'
+
+function ToneIcon({ tone, size }) {
+  const cls = `${TONE[tone].icon} shrink-0`
+  if (tone === 'good') return <CheckCircle size={size} className={cls} />
+  if (tone === 'idle') return <WifiOff size={size} className={cls} />
+  return <AlertTriangle size={size} className={cls} />
+}
+
+// The one message a farmer should read first, plus any other things to check.
+const FarmSummary = memo(function FarmSummary({ summary }) {
+  const t = TONE[summary.tone]
+  return (
+    <section className={`rounded-2xl border-2 p-5 ${t.card}`} aria-live="polite">
+      <div className="flex items-start gap-4">
+        <ToneIcon tone={summary.tone} size={44} />
+        <div>
+          <h1 className={`text-2xl font-bold leading-tight ${t.text}`}>{summary.title}</h1>
+          <p className="text-base text-slate-700 mt-1">{summary.text}</p>
+        </div>
+      </div>
+      {summary.extra.length > 0 && (
+        <ul className="mt-4 flex flex-col gap-2">
+          {summary.extra.map(item => (
+            <li key={item.title} className={`flex items-start gap-3 rounded-xl border bg-white/70 px-3 py-2 ${TONE[item.tone].card}`}>
+              <ToneIcon tone={item.tone} size={20} />
+              <span className="text-sm">
+                <strong className={TONE[item.tone].text}>{item.title}.</strong> {item.text}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+})
+
+export default FarmSummary

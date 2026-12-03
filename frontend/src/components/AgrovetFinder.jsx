@@ -201,14 +201,14 @@ export default function AgrovetFinder() {
   const usedGoogle = stores.some(s => s.source === 'google')
 
   return (
-    <section className="bg-white rounded-xl shadow p-5">
-      <h2 className="text-base font-semibold text-green-700 mb-2">🗺️ Nearest Agrovets</h2>
-      <p className="text-sm text-slate-500 mb-4 leading-relaxed">
-        Find agrovets and agricultural supply stores near your farm.
+    <section className="bg-white rounded-2xl shadow p-5">
+      <h2 className="text-lg font-semibold text-slate-800 mb-1">🗺️ Agrovets near you</h2>
+      <p className="text-sm text-slate-600 mb-4 leading-relaxed">
+        Find shops that sell seeds, fertiliser and plant medicine near your farm.
       </p>
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <button
-          className="px-4 py-2 bg-green-700 text-white rounded-lg font-semibold text-sm hover:opacity-85 disabled:opacity-60"
+          className="px-5 py-3 bg-green-700 text-white rounded-xl font-bold text-base hover:opacity-85 disabled:opacity-60"
           onClick={findAgrovets}
           disabled={loading}
         >

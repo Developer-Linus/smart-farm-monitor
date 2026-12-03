@@ -70,11 +70,16 @@ export function useFarmData() {
   }, [fetchStatus, fetchHistory])
 
   const toggleIrrigation = useCallback(async (payload) => {
-    await fetch('/api/irrigation/toggle', {
+    const res = await fetch('/api/irrigation/toggle', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
+    // Show the new pump state right away instead of waiting for the next poll.
+    if (res.ok) {
+      const data = await res.json()
+      setStatus(s => ({ ...s, ...data }))
+    }
   }, [])
 
   return { status, history, online, toggleIrrigation }
