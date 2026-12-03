@@ -130,7 +130,8 @@ export function buildSummary({ device, soil, temp, hum, irrigationOn, irrigation
     issues.push({
       tone: 'bad',
       title: `Disease found: ${leaf.name}${leaf.demo ? ' (demo)' : ''}`,
-      text: 'See "Plant health" below for what to do.',
+      text: 'Act soon to protect your other plants.',
+      action: { href: '#plants', label: 'See what to do' },
     })
   }
   const s = soilStatus(soil)
@@ -142,7 +143,8 @@ export function buildSummary({ device, soil, temp, hum, irrigationOn, irrigation
         ? 'Watering is on now.'
         : irrigationAuto
           ? 'Automatic watering will start shortly.'
-          : 'Tap "Start watering" below.',
+          : 'Turn on watering now.',
+      action: { href: '#water', label: 'Go to watering' },
     })
   }
   if (tempStatus(temp)?.tone === 'bad') {

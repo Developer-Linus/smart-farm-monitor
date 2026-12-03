@@ -10,7 +10,7 @@ const IrrigationPanel = memo(function IrrigationPanel({ irrigationOn, irrigation
   }
 
   return (
-    <section className="bg-white rounded-2xl shadow p-5">
+    <section className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
       <h2 className="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
         <ShowerHead size={22} className="text-blue-600" /> Watering
       </h2>

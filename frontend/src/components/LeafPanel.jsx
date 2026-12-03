@@ -11,7 +11,7 @@ const LeafPanel = memo(function LeafPanel({ leafResult, leafImageB64 }) {
     : []
 
   return (
-    <section className="bg-white rounded-2xl shadow p-5">
+    <section className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
       <h2 className="text-lg font-semibold text-slate-800 mb-3 flex items-center gap-2">
         <Leaf size={22} className="text-green-600" /> Plant health
       </h2>

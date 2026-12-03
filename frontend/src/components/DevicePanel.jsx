@@ -19,7 +19,7 @@ export function DeviceSetup({ newKey, onCreate, onDone, busy, error }) {
 
   if (!newKey) {
     return (
-      <section className="bg-white rounded-2xl shadow p-6 border-2 border-green-200">
+      <section className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 border-2 border-green-200">
         <div className="flex items-start gap-4">
           <Cpu size={40} className="text-green-700 shrink-0" />
           <div>
@@ -43,7 +43,7 @@ export function DeviceSetup({ newKey, onCreate, onDone, busy, error }) {
   }
 
   return (
-    <section className="bg-white rounded-2xl shadow p-6 border-2 border-green-300">
+    <section className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 border-2 border-green-300">
       <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
         <KeyRound size={26} className="text-green-700" /> Your device key
       </h1>
@@ -96,7 +96,7 @@ export function DeviceSettings({ device, now, onReplace, busy }) {
   }
 
   return (
-    <section className="bg-white rounded-2xl shadow p-5">
+    <section className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
       <h2 className="text-lg font-semibold text-slate-800 flex items-center gap-2">
         <Cpu size={22} className="text-slate-600" /> Farm device
       </h2>

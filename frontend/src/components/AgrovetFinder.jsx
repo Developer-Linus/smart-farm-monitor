@@ -104,7 +104,7 @@ function mergeAndDedup(lists, lat, lon) {
   return unique.filter(s => s.distance <= SEARCH_RADIUS).sort((a, b) => a.distance - b.distance)
 }
 
-export default function AgrovetFinder() {
+export default function AgrovetFinder({ active = true }) {
   const [stores, setStores] = useState([])
   const [statusMsg, setStatusMsg] = useState('')
   const [loading, setLoading] = useState(false)
@@ -115,6 +115,14 @@ export default function AgrovetFinder() {
   const mapInstanceRef = useRef(null)
   const userMarkerRef = useRef(null)
   const storeMarkersRef = useRef([])
+
+  // The map may sit in a hidden dashboard tab; Leaflet must re-measure it once shown.
+  useEffect(() => {
+    if (active && mapInstanceRef.current) {
+      const t = setTimeout(() => mapInstanceRef.current?.invalidateSize(), 50)
+      return () => clearTimeout(t)
+    }
+  }, [active])
 
   // Cleanup map on unmount to prevent memory leak
   useEffect(() => {
@@ -201,7 +209,7 @@ export default function AgrovetFinder() {
   const usedGoogle = stores.some(s => s.source === 'google')
 
   return (
-    <section className="bg-white rounded-2xl shadow p-5">
+    <section className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
       <h2 className="text-lg font-semibold text-slate-800 mb-1">🗺️ Agrovets near you</h2>
       <p className="text-sm text-slate-600 mb-4 leading-relaxed">
         Find shops that sell seeds, fertiliser and plant medicine near your farm.

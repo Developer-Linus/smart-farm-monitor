@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { CheckCircle, AlertTriangle, WifiOff } from 'lucide-react'
+import { CheckCircle, AlertTriangle, WifiOff, ChevronRight } from 'lucide-react'
 import { TONE } from '../lib/tones'
 
 function ToneIcon({ tone, size }) {
@@ -19,6 +19,15 @@ const FarmSummary = memo(function FarmSummary({ summary }) {
         <div>
           <h1 className={`text-2xl font-bold leading-tight ${t.text}`}>{summary.title}</h1>
           <p className="text-base text-slate-700 mt-1">{summary.text}</p>
+          {summary.action && (
+            <a
+              href={summary.action.href}
+              className={`mt-3 inline-flex items-center gap-1 rounded-xl bg-white border-2 border-current px-4 py-2 font-bold text-base hover:bg-white/70 ${t.text}`}
+            >
+              {summary.action.label}
+              <ChevronRight size={18} />
+            </a>
+          )}
         </div>
       </div>
       {summary.extra.length > 0 && (
@@ -28,6 +37,14 @@ const FarmSummary = memo(function FarmSummary({ summary }) {
               <ToneIcon tone={item.tone} size={20} />
               <span className="text-sm">
                 <strong className={TONE[item.tone].text}>{item.title}.</strong> {item.text}
+                {item.action && (
+                  <>
+                    {' '}
+                    <a href={item.action.href} className={`font-bold underline underline-offset-2 ${TONE[item.tone].text}`}>
+                      {item.action.label}
+                    </a>
+                  </>
+                )}
               </span>
             </li>
           ))}
