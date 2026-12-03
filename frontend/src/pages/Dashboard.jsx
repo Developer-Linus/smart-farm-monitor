@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Thermometer, Wind, Sprout, Leaf, LogOut, Home, ChevronDown } from 'lucide-react'
+import { Thermometer, Wind, Sprout, LogOut, Home, ChevronDown } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useFarmData } from '../hooks/useFarmData'
 import FarmSummary from '../components/FarmSummary'
@@ -57,11 +57,16 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen bg-green-50 flex flex-col">
-      <header className="bg-green-700 text-white px-4 sm:px-6 h-14 flex items-center gap-3 shadow sticky top-0 z-[1000]">
-        <Leaf size={22} className="shrink-0" />
-        <span className="font-bold text-lg flex-1 truncate">My Farm</span>
-        <span className="text-xs sm:text-sm opacity-90 flex items-center gap-1.5">
-          <span className={`w-2.5 h-2.5 rounded-full ${device === 'live' ? 'bg-green-300' : 'bg-red-300'}`} />
+      <header className="bg-white border-b-4 border-green-700 px-3 sm:px-6 h-16 flex items-center gap-2 sm:gap-3 shadow-sm sticky top-0 z-[1000]">
+        <div className="flex-1 min-w-0">
+          <img
+            src="/logo/digicare-horizontal-color.svg"
+            alt="Digicare Smart Farming"
+            className="h-8 sm:h-10 w-auto"
+          />
+        </div>
+        <span className="text-xs sm:text-sm text-slate-600 flex items-center gap-1.5 shrink-0">
+          <span className={`w-2.5 h-2.5 rounded-full ${device === 'live' ? 'bg-green-500' : 'bg-red-500'}`} />
           {device === 'live' || device === 'device_offline'
             ? `Updated ${timeAgo(last_updated, now)}`
             : device === 'waiting' ? 'Waiting for device' : 'Offline'}
@@ -69,7 +74,7 @@ export default function Dashboard() {
         <a
           href="/"
           title="Home"
-          className="flex items-center gap-1.5 text-sm bg-white/20 hover:bg-white/30 px-2.5 py-1.5 rounded-lg font-medium"
+          className="flex items-center gap-1.5 text-sm text-green-800 bg-green-50 hover:bg-green-100 px-2.5 py-2 rounded-lg font-medium shrink-0"
         >
           <Home size={16} />
           <span className="hidden sm:inline">Home</span>
@@ -77,7 +82,7 @@ export default function Dashboard() {
         <button
           onClick={logout}
           title="Sign out"
-          className="flex items-center gap-1.5 text-sm bg-white/20 hover:bg-white/30 px-2.5 py-1.5 rounded-lg font-medium"
+          className="flex items-center gap-1.5 text-sm text-green-800 bg-green-50 hover:bg-green-100 px-2.5 py-2 rounded-lg font-medium shrink-0"
         >
           <LogOut size={16} />
           <span className="hidden sm:inline">Sign out</span>
@@ -117,7 +122,7 @@ export default function Dashboard() {
           <LeafPanel leafResult={leaf_result} leafImageB64={leaf_image_b64} />
         </Suspense>
 
-        <div id="agrovets" className="scroll-mt-20">
+        <div id="agrovets" className="scroll-mt-24">
           <Suspense fallback={loadingBox('Loading map…')}>
             <AgrovetFinder />
           </Suspense>
@@ -146,7 +151,7 @@ export default function Dashboard() {
       </main>
 
       <footer className="text-center py-3 text-xs text-slate-500 bg-white border-t border-slate-100">
-        Smart Farm Monitor &copy; {new Date().getFullYear()}
+        Digicare Smart Farming &copy; {new Date().getFullYear()}
       </footer>
     </div>
   )

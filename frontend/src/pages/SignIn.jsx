@@ -329,14 +329,13 @@ export default function SignIn() {
         transition: 'background .3s, box-shadow .3s',
       }}>
         <div style={{ maxWidth: 1120, margin: '0 auto', padding: '0 24px', height: 68, display: 'flex', alignItems: 'center', gap: 32 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, flex: '0 0 auto' }}>
-            <div style={{ width: 34, height: 34, borderRadius: 9, background: 'linear-gradient(135deg,#4ade80,#15803d)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Leaf size={18} color="#fff" />
-            </div>
-            <span style={{ fontFamily: SF, fontSize: 18, fontWeight: 700, color: solid ? '#0a1f10' : '#fff' }}>
-              Smart Farm
-            </span>
-          </div>
+          <a href="/" style={{ display: 'flex', alignItems: 'center', flex: '0 0 auto' }}>
+            <img
+              src={solid ? '/logo/digicare-horizontal-color.svg' : '/logo/digicare-horizontal-white.svg'}
+              alt="Digicare Smart Farming"
+              style={{ height: 40, width: 'auto', display: 'block' }}
+            />
+          </a>
 
           <div className="lg-only" style={{ display: 'flex', gap: 28, marginLeft: 12 }}>
             {NAV_LINKS.map(l => (
@@ -519,7 +518,7 @@ export default function SignIn() {
           <div style={{ textAlign: 'center', marginBottom: 64 }}>
             <Pill icon={Sprout}>EVERYTHING YOU NEED</Pill>
             <h2 style={{ fontFamily: SF, fontSize: 'clamp(28px,4vw,48px)', fontWeight: 700, color: '#0a1f10', lineHeight: 1.1, marginBottom: 16 }}>
-              What Smart Farm does<br />for your operation
+              What Digicare does<br />for your operation
             </h2>
             <p style={{ color: '#4b5563', fontSize: 16, lineHeight: 1.75, maxWidth: 520, margin: '0 auto' }}>
               Every feature is built around one goal: giving smallholder tomato farmers the tools that used to only exist in industrial agriculture.
@@ -580,7 +579,7 @@ export default function SignIn() {
                 Built for the farmer who deserves better tools
               </h2>
               <p style={{ fontSize: 15.5, color: '#374151', lineHeight: 1.85, marginBottom: 16 }}>
-                Smart Farm Monitor brings precision agriculture to smallholder tomato farmers. Crop disease and inefficient irrigation are two of the biggest yield killers, and both are preventable with the right data.
+                Digicare Smart Farming brings precision agriculture to smallholder tomato farmers. Crop disease and inefficient irrigation are two of the biggest yield killers, and both are preventable with the right data.
               </p>
               <p style={{ fontSize: 15.5, color: '#374151', lineHeight: 1.85, marginBottom: 32 }}>
                 The system runs on an ESP32-CAM with a DHT22 sensor and a capacitive soil moisture probe. The Flask backend runs a TFLite model trained on the PlantVillage dataset, detecting 6 common tomato leaf conditions.
@@ -650,12 +649,11 @@ export default function SignIn() {
         <div style={{ maxWidth: 1120, margin: '0 auto' }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 40, marginBottom: 48 }}>
             <div style={{ maxWidth: 260 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 14 }}>
-                <div style={{ width: 32, height: 32, borderRadius: 8, background: 'linear-gradient(135deg,#4ade80,#15803d)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Leaf size={16} color="#fff" />
-                </div>
-                <span style={{ fontFamily: SF, fontSize: 16, fontWeight: 700, color: '#f0fdf4' }}>Smart Farm Monitor</span>
-              </div>
+              <img
+                src="/logo/digicare-horizontal-white.svg"
+                alt="Digicare Smart Farming"
+                style={{ height: 44, width: 'auto', display: 'block', marginBottom: 14 }}
+              />
               <p style={{ fontSize: 13.5, color: '#4b5563', lineHeight: 1.75 }}>
                 IoT-powered precision agriculture for smallholder tomato farmers.
               </p>
@@ -674,7 +672,7 @@ export default function SignIn() {
             </div>
           </div>
           <div style={{ borderTop: '1px solid #1a2e1f', paddingTop: 24, display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
-            <span style={{ color: '#374151', fontSize: 13 }}>Smart Farm Monitor 2025. Built for tomato farmers.</span>
+            <span style={{ color: '#374151', fontSize: 13 }}>Digicare Smart Farming {new Date().getFullYear()}. Built for tomato farmers.</span>
             <span style={{ color: '#374151', fontSize: 13 }}>Powered by ESP32 and AI</span>
           </div>
         </div>
