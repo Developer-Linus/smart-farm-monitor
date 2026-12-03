@@ -16,31 +16,31 @@ const NAV_LINKS = [
 ]
 
 const FEATURES = [
-  { Icon: Activity,  title: 'Real-time Sensor Feeds',   desc: 'Temperature, humidity and soil moisture stream live from your ESP32 every 3 seconds.' },
-  { Icon: ScanSearch,title: 'AI Disease Detection',     desc: 'MobileNetV2 scans leaf images from the ESP32-CAM and identifies 6 tomato conditions.' },
-  { Icon: Droplets,  title: 'Automated Irrigation',     desc: 'The pump activates automatically when soil moisture drops below your configured threshold.' },
-  { Icon: BarChart3, title: 'Sensor History Charts',    desc: 'Visualise temperature, humidity and soil trends over time with interactive graphs.' },
-  { Icon: Bell,      title: 'Smart Alerts',             desc: 'Instant dashboard alerts when temperature spikes, humidity drops, or soil gets too dry.' },
-  { Icon: MapPin,    title: 'Agrovet Finder',           desc: 'Locate the nearest agricultural supply stores using OpenStreetMap and your GPS position.' },
+  { Icon: Activity,  title: 'Live Sensor Readings',     desc: 'Temperature, humidity and soil moisture arrive from your ESP32 every 5 seconds, shown in plain words like "Dry: needs water".' },
+  { Icon: ScanSearch,title: 'AI Disease Detection',     desc: 'A MobileNetV2 model checks ESP32-CAM leaf photos every 30 seconds for 5 common tomato diseases and tells you what to do.' },
+  { Icon: Droplets,  title: 'Automatic and Manual Watering', desc: 'The pump starts when soil moisture drops below 30% and stops when it recovers. You can also start or stop watering yourself.' },
+  { Icon: BarChart3, title: 'Sensor History Charts',    desc: 'Interactive charts of temperature, humidity and soil moisture over your last 200 readings.' },
+  { Icon: Bell,      title: 'Plain-Language Alerts',    desc: 'The dashboard tells you when the soil is dry, it is too hot, the air is dry, a disease is found, or your farm device stops sending data.' },
+  { Icon: MapPin,    title: 'Agrovet Finder',           desc: 'Find agrovets within 25 km using Google Maps data and OpenStreetMap, then get turn-by-turn directions in Google Maps.' },
 ]
 
 const STEPS = [
   { Icon: Cpu,       number: '01', title: 'Connect your ESP32',         desc: 'Flash the Arduino sketch to your ESP32-CAM. It connects to WiFi and starts posting sensor data immediately.' },
-  { Icon: ScanSearch,number: '02', title: 'AI analyses your farm',      desc: 'The Flask backend runs TFLite inference on every leaf image and checks sensor readings against your thresholds.' },
-  { Icon: Zap,       number: '03', title: 'Act on actionable insights', desc: 'Your dashboard surfaces alerts, controls the irrigation pump, and logs a full history for informed decisions.' },
+  { Icon: ScanSearch,number: '02', title: 'AI analyses your farm',      desc: 'The Flask backend runs TFLite inference on every leaf image and checks each sensor reading against set limits for soil moisture, temperature and humidity.' },
+  { Icon: Zap,       number: '03', title: 'Know what to do',            desc: 'Your dashboard tells you in plain words what needs attention, runs the irrigation pump, and keeps a history of your readings.' },
 ]
 
 const STATS = [
-  { value: '6',     label: 'Disease types detected'  },
-  { value: '3s',    label: 'Sensor update interval'  },
-  { value: '200+',  label: 'History records kept'    },
+  { value: '5',     label: 'Tomato diseases detected' },
+  { value: '5s',    label: 'Sensor update interval'  },
+  { value: '200',   label: 'Readings in history charts' },
   { value: '25 km', label: 'Agrovet search radius'   },
 ]
 
-const TECH_TAGS = ['ESP32-CAM', 'TensorFlow Lite', 'Flask', 'React', 'PlantVillage']
+const TECH_TAGS = ['ESP32-CAM', 'TensorFlow Lite', 'Flask', 'React', 'PlantVillage', 'Google Places']
 
 const LIVE_ROWS = [
-  { Icon: Thermometer, label: 'Temperature', value: '24.3 C',  color: '#fbbf24' },
+  { Icon: Thermometer, label: 'Temperature', value: '24.3°C',  color: '#fbbf24' },
   { Icon: Droplets,    label: 'Humidity',    value: '68%',     color: '#60a5fa' },
   { Icon: Sprout,      label: 'Soil',        value: '52%',     color: '#4ade80' },
   { Icon: Activity,    label: 'Irrigation',  value: 'AUTO',    color: '#a78bfa' },
@@ -542,7 +542,7 @@ export default function SignIn() {
       <section id="how" ref={howRef} style={{ background: '#fff', padding: '108px 0' }}>
         <div style={{ maxWidth: 1120, margin: '0 auto', padding: '0 24px' }}>
           <div style={{ textAlign: 'center', marginBottom: 64 }}>
-            <Pill icon={Zap}>SETUP IN MINUTES</Pill>
+            <Pill icon={Zap}>THREE STEPS</Pill>
             <h2 style={{ fontFamily: SF, fontSize: 'clamp(28px,4vw,48px)', fontWeight: 700, color: '#0a1f10', lineHeight: 1.1 }}>
               How it works
             </h2>
@@ -582,7 +582,7 @@ export default function SignIn() {
                 Digicare Smart Farming brings precision agriculture to smallholder tomato farmers. Crop disease and inefficient irrigation are two of the biggest yield killers, and both are preventable with the right data.
               </p>
               <p style={{ fontSize: 15.5, color: '#374151', lineHeight: 1.85, marginBottom: 32 }}>
-                The system runs on an ESP32-CAM with a DHT22 sensor and a capacitive soil moisture probe. The Flask backend runs a TFLite model trained on the PlantVillage dataset, detecting 6 common tomato leaf conditions.
+                The system runs on an ESP32-CAM with a DHT22 sensor and a capacitive soil moisture probe. The Flask backend runs a TFLite model trained on the PlantVillage dataset, recognising 5 common tomato leaf diseases as well as healthy leaves.
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                 {TECH_TAGS.map(tag => (
@@ -601,7 +601,7 @@ export default function SignIn() {
                     <div style={{ width: 10, height: 10, borderRadius: '50%', background: '#4ade80' }} />
                     <div style={{ position: 'absolute', inset: -3, borderRadius: '50%', border: '1px solid #4ade80', animation: 'dot-ring 2s ease-out infinite' }} />
                   </div>
-                  <span style={{ color: '#86efac', fontSize: 12, fontWeight: 600, letterSpacing: '.1em' }}>LIVE READINGS</span>
+                  <span style={{ color: '#86efac', fontSize: 12, fontWeight: 600, letterSpacing: '.1em' }}>EXAMPLE READINGS</span>
                 </div>
                 {LIVE_ROWS.map(({ Icon, label, value, color }, i) => (
                   <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '13px 0', borderBottom: i < LIVE_ROWS.length - 1 ? '1px solid rgba(74,222,128,.08)' : 'none' }}>
@@ -614,7 +614,7 @@ export default function SignIn() {
                 ))}
                 <div style={{ marginTop: 22, padding: '12px 16px', borderRadius: 12, background: 'rgba(34,197,94,.08)', border: '1px solid rgba(34,197,94,.15)', display: 'flex', alignItems: 'center', gap: 10 }}>
                   <Shield size={15} color="#4ade80" />
-                  <span style={{ color: '#86efac', fontSize: 13 }}>All systems operating normally</span>
+                  <span style={{ color: '#86efac', fontSize: 13 }}>Everything looks good</span>
                 </div>
               </div>
             </div>
@@ -630,7 +630,7 @@ export default function SignIn() {
             Ready to monitor your farm?
           </h2>
           <p style={{ fontSize: 17, color: '#86efac', opacity: .8, marginBottom: 40, lineHeight: 1.75 }}>
-            Create a free account and connect your ESP32 in under 10 minutes.
+            Create a free account and see your farm's readings as soon as your ESP32 is connected.
           </p>
           {authed ? (
             <a href="/dashboard" className="hero-cta" style={{ margin: '0 auto' }}>
