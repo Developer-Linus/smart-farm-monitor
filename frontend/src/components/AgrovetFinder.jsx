@@ -12,8 +12,37 @@ function haversine(lat1, lon1, lat2, lon2) {
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
+// Store names come from Google/OSM and go into Leaflet popup HTML.
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+}
+
 function fmtDist(m) {
   return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`
+}
+
+// Google Places via our backend (key stays server-side, calls are daily-capped).
+async function queryGoogle(lat, lon) {
+  const res = await fetch(`/api/agrovets?lat=${lat}&lon=${lon}`)
+  if (!res.ok) throw new Error('Places ' + res.status)
+  const data = await res.json()
+  return {
+    reason: data.reason || null,
+    places: data.places.map(p => ({
+      lat: p.lat, lon: p.lon,
+      name: p.name,
+      type: 'agrovet',
+      phone: '',
+      address: p.address,
+      placeId: p.place_id,
+      source: 'google',
+    })),
+  }
+}
+
+function directionsUrl(store) {
+  const base = `https://www.google.com/maps/dir/?api=1&destination=${store.lat},${store.lon}`
+  return store.placeId ? `${base}&destination_place_id=${store.placeId}` : base
 }
 
 async function queryOverpass(lat, lon) {
@@ -80,6 +109,7 @@ export default function AgrovetFinder() {
   const [statusMsg, setStatusMsg] = useState('')
   const [loading, setLoading] = useState(false)
   const [searched, setSearched] = useState(false)
+  const [googleNote, setGoogleNote] = useState('')
 
   const mapRef = useRef(null)
   const mapInstanceRef = useRef(null)
@@ -121,7 +151,7 @@ export default function AgrovetFinder() {
       })
       return L.marker([store.lat, store.lon], { icon })
         .addTo(mapInstanceRef.current)
-        .bindPopup(`<strong>${store.name}</strong><br><em>${store.type}</em><br>📏 ${fmtDist(store.distance)} away`)
+        .bindPopup(`<strong>${escapeHtml(store.name)}</strong><br><em>${escapeHtml(store.type)}</em><br>📏 ${fmtDist(store.distance)} away`)
     })
     if (results.length && mapInstanceRef.current) {
       const bounds = L.latLngBounds(results.map(s => [s.lat, s.lon]))
@@ -139,11 +169,16 @@ export default function AgrovetFinder() {
         setStatusMsg(`Searching within ${SEARCH_RADIUS / 1000} km…`)
         initMap(lat, lon)
         try {
-          const [op, nom] = await Promise.all([
+          const [g, op, nom] = await Promise.all([
+            queryGoogle(lat, lon).catch(() => ({ places: [], reason: 'network_error' })),
             queryOverpass(lat, lon).catch(() => []),
             queryNominatim(lat, lon).catch(() => []),
           ])
-          const results = mergeAndDedup([op, nom], lat, lon)
+          // Google first, so its entry wins when both sources list the same store.
+          const results = mergeAndDedup([g.places, op, nom], lat, lon)
+          setGoogleNote(g.reason === 'daily_limit'
+            ? 'Google search limit reached for today. Showing OpenStreetMap results only.'
+            : '')
           setStores(results)
           addMarkers(results)
           setSearched(true)
@@ -163,7 +198,7 @@ export default function AgrovetFinder() {
     )
   }, [initMap, addMarkers])
 
-  const gmUrl = `https://www.google.com/maps/search/${encodeURIComponent('agrovet near me')}`
+  const usedGoogle = stores.some(s => s.source === 'google')
 
   return (
     <section className="bg-white rounded-xl shadow p-5">
@@ -187,16 +222,15 @@ export default function AgrovetFinder() {
       />
       {searched && (
         <div className="flex flex-col gap-2">
-          <div className="text-xs text-slate-400 pb-1">
-            Also search on{' '}
-            <a href={gmUrl} target="_blank" rel="noopener" className="text-green-700 font-semibold">
-              Google Maps
-            </a>{' '}
-            for stores not yet on OpenStreetMap.
-          </div>
+          {googleNote && (
+            <div className="text-xs text-amber-700 pb-1">{googleNote}</div>
+          )}
+          {usedGoogle && (
+            <div className="text-xs text-slate-400 pb-1">Store results powered by Google</div>
+          )}
           {stores.length === 0 ? (
             <div className="bg-yellow-50 border-l-4 border-yellow-400 rounded-lg p-3 text-sm text-slate-500">
-              No agrovets found on OpenStreetMap within {SEARCH_RADIUS / 1000} km. Local stores may not yet be mapped.
+              No agrovets found within {SEARCH_RADIUS / 1000} km. Local stores may not yet be mapped.
             </div>
           ) : (
             stores.slice(0, 25).map((store, i) => (
@@ -219,7 +253,18 @@ export default function AgrovetFinder() {
                   </div>
                   {store.phone && <div className="text-xs text-green-700">📞 {store.phone}</div>}
                 </div>
-                <div className="text-xs font-semibold text-green-700 shrink-0">{fmtDist(store.distance)}</div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <div className="text-xs font-semibold text-green-700">{fmtDist(store.distance)}</div>
+                  <a
+                    href={directionsUrl(store)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={e => e.stopPropagation()}
+                    className="px-3 py-1 bg-green-700 text-white rounded-md text-xs font-semibold hover:opacity-85"
+                  >
+                    🧭 Directions
+                  </a>
+                </div>
               </div>
             ))
           )}

@@ -42,7 +42,33 @@ def init_db():
                 all_scores TEXT,
                 image_b64  TEXT
             );
+
+            CREATE TABLE IF NOT EXISTS api_usage (
+                day   TEXT    NOT NULL,
+                api   TEXT    NOT NULL,
+                count INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (day, api)
+            );
         """)
+
+
+# ── External API usage (daily caps) ────────────────────────────────────────────
+
+def reserve_api_call(api, day, cap):
+    """Count one call against today's cap. Returns False if the cap is reached."""
+    with get_db() as conn:
+        conn.execute("INSERT OR IGNORE INTO api_usage (day, api, count) VALUES (?,?,0)", (day, api))
+        cur = conn.execute(
+            "UPDATE api_usage SET count = count + 1 WHERE day = ? AND api = ? AND count < ?",
+            (day, api, cap),
+        )
+        return cur.rowcount == 1
+
+
+def get_api_usage(api, day):
+    with get_db() as conn:
+        row = conn.execute("SELECT count FROM api_usage WHERE day = ? AND api = ?", (day, api)).fetchone()
+        return row["count"] if row else 0
 
 
 # ── Users ──────────────────────────────────────────────────────────────────────

@@ -6,6 +6,7 @@ Endpoints:
   GET  /api/status           – dashboard polls current state
   GET  /api/history          – last N sensor readings
   GET  /api/irrigation/toggle – manual irrigation toggle (from dashboard)
+  GET  /api/agrovets         – nearby agrovets from Google Places (daily-capped)
   GET  /                     – serves the farmer dashboard
 """
 
@@ -27,6 +28,7 @@ import io
 
 import config
 import db
+import places
 
 # ── Optional TFLite import ─────────────────────────────────────────────────────
 try:
@@ -335,6 +337,26 @@ def toggle_irrigation():
             "irrigation_on":   farm_state["irrigation_on"],
             "irrigation_auto": farm_state["irrigation_auto"],
         })
+
+
+@app.route("/api/agrovets", methods=["GET"])
+@login_required
+def find_agrovets():
+    """Nearby agrovets from Google Places. Returns an empty list with a
+    `reason` when Google can't be used, so the frontend falls back to OSM."""
+    try:
+        lat = float(request.args["lat"])
+        lon = float(request.args["lon"])
+    except (KeyError, ValueError):
+        return jsonify({"error": "lat and lon are required numbers"}), 400
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return jsonify({"error": "lat/lon out of range"}), 400
+
+    try:
+        results, cached = places.search_agrovets(lat, lon)
+        return jsonify({"places": results, "cached": cached, "usage": places.usage_today()})
+    except places.PlacesUnavailable as e:
+        return jsonify({"places": [], "reason": e.reason, "usage": places.usage_today()})
 
 
 # ── Entry point ────────────────────────────────────────────────────────────────

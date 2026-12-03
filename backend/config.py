@@ -5,6 +5,22 @@ Edit thresholds and paths here without touching app logic.
 
 import os
 
+
+def _load_dotenv(path):
+    """Load KEY=VALUE lines from backend/.env without overriding real env vars."""
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, value = line.split("=", 1)
+            os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
+
 # ── Server ─────────────────────────────────────────────────────────────────────
 HOST = "0.0.0.0"
 PORT = 5000
@@ -21,6 +37,14 @@ IRRIGATION_DURATION_SECONDS = 30   # how long to run pump per cycle
 
 # ── Auth ───────────────────────────────────────────────────────────────────────
 SECRET_KEY    = os.environ.get("SECRET_KEY", "dev-secret-change-in-production")
+
+# ── Google Places (agrovet finder) ─────────────────────────────────────────────
+GOOGLE_PLACES_API_KEY   = os.environ.get("GOOGLE_PLACES_API_KEY", "")
+# Max Google calls per day (UTC), summed over all users. 150/day ≈ 4,500/month,
+# which stays below the 5,000 free Text Search Pro requests Google gives each month.
+PLACES_DAILY_CAP        = int(os.environ.get("PLACES_DAILY_CAP", "150"))
+PLACES_SEARCH_RADIUS_M  = 25000   # matches the frontend's search radius
+PLACES_CACHE_SECONDS    = 3600    # reuse results for the same ~1 km area for 1 hour
 
 # ── Paths ──────────────────────────────────────────────────────────────────────
 BASE_DIR      = os.path.dirname(__file__)
