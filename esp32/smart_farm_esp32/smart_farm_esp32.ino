@@ -20,18 +20,23 @@
 #include <ArduinoJson.h>
 #include "DHT.h"
 
-// ── WiFi credentials ──────────────────────────────────────────────────────────
-const char* WIFI_SSID     = "YOUR_WIFI_SSID";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
+// ── Wi-Fi, server and device key ──────────────────────────────────────────────
+// These come from esp32/.env. The Arduino IDE cannot read .env files, so run
+//   python esp32/make_secrets.py
+// before compiling: it writes secrets.h next to this file. Both are git-ignored.
+// The device key comes from the dashboard ("Create device key") and links this
+// device to your account. Keep it private.
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#error "secrets.h is missing: copy esp32/.env.example to esp32/.env, fill it in, then run: python esp32/make_secrets.py"
+#endif
 
-// ── Server ────────────────────────────────────────────────────────────────────
-const char* SERVER_IP   = "192.168.1.100";   // IP of the PC running Flask
-const int   SERVER_PORT = 5000;
-
-// ── Device key ────────────────────────────────────────────────────────────────
-// Create it on the dashboard ("Connect your farm device") and paste it here.
-// It links this device to your account. Keep it private.
-const char* DEVICE_KEY  = "PASTE_YOUR_DEVICE_KEY_HERE";
+const char* WIFI_SSID     = SECRET_WIFI_SSID;
+const char* WIFI_PASSWORD = SECRET_WIFI_PASSWORD;
+const char* SERVER_IP     = SECRET_SERVER_IP;     // IP of the PC running Flask
+const int   SERVER_PORT   = SECRET_SERVER_PORT;
+const char* DEVICE_KEY    = SECRET_DEVICE_KEY;
 
 // ── Pin definitions ───────────────────────────────────────────────────────────
 #define DHT_PIN          13

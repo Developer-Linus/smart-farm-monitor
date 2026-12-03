@@ -91,7 +91,7 @@ def get_state(device_id):
                      soil_moisture=last["soil_moisture"], last_updated=last["timestamp"])
     scan = db.get_latest_leaf_scan(device_id)
     if scan:
-        state["leaf_result"] = {k: scan[k] for k in ("disease", "confidence", "healthy", "all_scores")}
+        state["leaf_result"] = {k: scan[k] for k in ("disease", "confidence", "healthy", "all_scores", "demo")}
         state["leaf_image_b64"] = scan["image_b64"]
     device_states[device_id] = state
     device_history[device_id] = history
@@ -192,6 +192,34 @@ def run_inference(image_bytes: bytes) -> dict:
         "healthy":    healthy,
         "all_scores": {labels.get(str(i), str(i)): round(float(p) * 100, 1)
                        for i, p in enumerate(preds)},
+    }
+
+
+DEMO_DISEASES = [
+    "Tomato_Early_blight",
+    "Tomato_leaf_late_blight",
+    "Tomato_leaf_yellow_curl_virus",
+    "Tomato_mold_leaf",
+    "Tomato_septora_leaf_spot",
+]
+
+
+def demo_leaf_result(diseased: bool) -> dict:
+    """A sample result for LEAF_DEMO_MODE, shaped like run_inference's and
+    marked demo so the dashboard labels it. Never a model prediction."""
+    label = secrets.choice(DEMO_DISEASES) if diseased else "Tomato_Healthy"
+    confidence = round(85 + secrets.randbelow(130) / 10, 1)        # 85.0–97.9
+    others = [l for l in DEMO_DISEASES + ["Tomato_Healthy"] if l != label]
+    rest = round(100 - confidence, 1)
+    scores = {label: confidence}
+    for i, other in enumerate(others):
+        scores[other] = round(rest / len(others), 1)
+    return {
+        "disease":    label.replace("_", " "),
+        "confidence": confidence,
+        "healthy":    not diseased,
+        "all_scores": scores,
+        "demo":       True,
     }
 
 
@@ -355,8 +383,16 @@ def receive_leaf_image():
 
     if not image_bytes:
         return jsonify({"error": "Empty image"}), 400
+    try:
+        Image.open(io.BytesIO(image_bytes)).verify()
+    except Exception:
+        return jsonify({"error": "The image could not be read. Send a JPEG or PNG."}), 400
 
-    result = run_inference(image_bytes)
+    demo_kind = request.headers.get("X-Demo-Leaf", "").strip().lower()
+    if config.LEAF_DEMO_MODE and demo_kind in ("healthy", "diseased"):
+        result = demo_leaf_result(demo_kind == "diseased")
+    else:
+        result = run_inference(image_bytes)
     b64    = base64.b64encode(image_bytes).decode("utf-8")
     ts     = datetime.now().isoformat()
 
@@ -371,6 +407,7 @@ def receive_leaf_image():
         healthy=result.get("healthy", False),
         all_scores=result.get("all_scores", {}),
         image_b64=b64,
+        demo=result.get("demo", False),
     )
 
     with state_lock:

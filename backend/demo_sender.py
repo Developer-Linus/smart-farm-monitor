@@ -82,12 +82,15 @@ def send_leaf(diseased: bool):
         r = requests.post(
             f"{SERVER}/api/leaf-image",
             data=img_bytes,
-            headers={"Content-Type": "image/jpeg", **HEADERS},
+            # X-Demo-Leaf only matters when the backend runs with LEAF_DEMO_MODE=1:
+            # it then returns a sample result for this label, marked as a demo.
+            headers={"Content-Type": "image/jpeg", "X-Demo-Leaf": label, **HEADERS},
             timeout=10,
         )
         result = r.json().get("result", {})
+        source = "demo result" if result.get("demo") else "model prediction"
         print(f"  [LEAF] Sent {label} image  ->  {result.get('disease','?')}  "
-              f"({result.get('confidence','?')}% confidence)")
+              f"({result.get('confidence','?')}% confidence, {source})")
     except Exception as e:
         print(f"  [LEAF] Error: {e}")
 

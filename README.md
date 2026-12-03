@@ -231,6 +231,14 @@ DEVICE_KEY=dck_your-key-here
 
 You can also set `DEVICE_KEY` as an environment variable, or pass `--key dck_...` to `demo_sender.py`. Without a key the simulator stops with a message telling you how to get one.
 
+**Leaf photos in the simulator:** the simulator draws simple fake leaves. A model trained on real photos gives meaningless results for them (a drawn "healthy" leaf may come back as a disease at 99%). To show the disease screens in a demo, turn on demo mode in `backend/.env` and restart the backend:
+
+```env
+LEAF_DEMO_MODE=1
+```
+
+The simulator labels each image "healthy" or "diseased" (`X-Demo-Leaf` header), and the backend returns a matching sample result instead of a model prediction. The dashboard marks these as **Demo result**. Real ESP32 photos never carry that label, so they always go through the model. Leave demo mode off in production.
+
 **Run alongside the server:**
 
 ```bash
@@ -287,17 +295,32 @@ Then go to **Tools > Board > Boards Manager** and install **esp32 by Espressif S
 
 ### 3. Configure the firmware
 
-Open `esp32/smart_farm_esp32/smart_farm_esp32.ino` and update these values:
+The firmware's Wi-Fi details, server address and device key live in `esp32/.env`, so they are never committed. The Arduino IDE cannot read `.env` files, so a script turns it into `secrets.h`, which the firmware includes.
 
-```cpp
-const char* WIFI_SSID     = "YOUR_WIFI_SSID";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
-const char* SERVER_IP     = "192.168.1.100";  // IP of the machine running Flask
-const int   SERVER_PORT   = 5000;
-const char* DEVICE_KEY    = "PASTE_YOUR_DEVICE_KEY_HERE";  // from the dashboard
-```
+1. Sign in to the dashboard and click **Create device key** (or **Replace device key** under **Farm device**). Copy the key.
+2. Copy the template and fill it in:
 
-To get `DEVICE_KEY`, sign in to the dashboard and click **Create device key** (or **Replace device key** under **Farm device**). Each account has one device. If the key is rejected, the ESP32 prints `Sensor POST rejected: check DEVICE_KEY` on the serial monitor and keeps the pump off.
+   ```bash
+   cp esp32/.env.example esp32/.env
+   ```
+
+   ```env
+   WIFI_SSID=YourWiFiName
+   WIFI_PASSWORD=YourWiFiPassword
+   SERVER_IP=192.168.1.100      # IP of the machine running Flask
+   SERVER_PORT=5000
+   DEVICE_KEY=dck_your-key-here
+   ```
+
+3. Generate `secrets.h`:
+
+   ```bash
+   python esp32/make_secrets.py
+   ```
+
+   Run it again whenever you change `esp32/.env`. If you compile without `secrets.h`, the Arduino IDE stops with an error saying what to do.
+
+`esp32/.env` and `esp32/smart_farm_esp32/secrets.h` are both git-ignored. Never commit them: they contain your Wi-Fi password and device key. Each account has one device. If the key is rejected, the ESP32 prints `Sensor POST rejected: check DEVICE_KEY` on the serial monitor and keeps the pump off.
 
 To find the IP address of your machine:
 
@@ -318,14 +341,21 @@ ipconfig          # Windows
 
 ## Training the AI Model
 
-A pre-trained TFLite model is included in `model/saved_model/`. If you want to retrain it:
+The trained model is **not** in the repository: model files are large, so `.gitignore` excludes them. Without a model the app still runs, and the dashboard says the leaf check is not working.
+
+**If you already have a trained model**, put it in `model/saved_model/`:
+
+- `tomato_disease.tflite` is used as is, or
+- `best_model.h5` is converted to `tomato_disease.tflite` automatically the next time you run `./start.sh` or `.\start.ps1`.
+
+Restart the backend after adding the model. To train one yourself:
 
 ### 1. Download the dataset
 
 Download the PlantVillage dataset from Kaggle:
 <https://www.kaggle.com/datasets/emmarex/plantdisease>
 
-Extract it so the class folders (e.g. `Tomato_Early_Blight`, `Tomato_Healthy`) are inside `model/dataset/`.
+`train.py` uses six classes and expects these folders in the directory **above** the project folder (next to `smart-farm-monitor/`): `Tomato_Early_blight`, `Tomato_Healthy`, `Tomato_leaf_late_blight`, `Tomato_leaf_yellow_curl_virus`, `Tomato_mold_leaf`, `Tomato_septora_leaf_spot`. Rename the PlantVillage folders to match. The script links them into a `tomato_dataset/` folder using Windows directory junctions, falling back to copying elsewhere.
 
 ### 2. Install training dependencies
 
@@ -486,6 +516,7 @@ DEBUG = False
 | `GOOGLE_PLACES_API_KEY` | Enables Google Places in the agrovet finder (see Quick Start, step 2). |
 | `PLACES_DAILY_CAP` | Overrides the daily Google request limit (default 150). |
 | `DEVICE_KEY` | Used only by the simulator (`demo_sender.py`) to act as your farm device. |
+| `LEAF_DEMO_MODE` | Set to `1` to return labelled sample leaf results for simulator images (see Simulating Field Data). Off by default. |
 
 Example `backend/.env`:
 

@@ -67,9 +67,9 @@ export function DeviceSetup({ newKey, onCreate, onDone, busy, error }) {
 
       <h2 className="mt-5 font-semibold text-slate-800">Give this key to whoever sets up your farm device. They should:</h2>
       <ol className="mt-2 list-decimal pl-5 space-y-1 text-base text-slate-800">
-        <li>Open <code className="font-mono text-sm">smart_farm_esp32.ino</code> in the Arduino IDE.</li>
-        <li>Replace <code className="font-mono text-sm">PASTE_YOUR_DEVICE_KEY_HERE</code> with this key.</li>
-        <li>Upload it to the ESP32. Readings appear here within a minute.</li>
+        <li>Put it in <code className="font-mono text-sm">esp32/.env</code> as <code className="font-mono text-sm">DEVICE_KEY=</code> (start from <code className="font-mono text-sm">esp32/.env.example</code>).</li>
+        <li>Run <code className="font-mono text-sm">python esp32/make_secrets.py</code>.</li>
+        <li>Upload <code className="font-mono text-sm">smart_farm_esp32.ino</code> from the Arduino IDE. Readings appear here within a minute.</li>
       </ol>
       <p className="mt-3 text-sm text-slate-500">
         Testing without hardware? Add <code className="font-mono">DEVICE_KEY=</code> followed by this key to

@@ -65,6 +65,10 @@ def init_db():
             cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})")]
             if "device_id" not in cols:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN device_id INTEGER REFERENCES devices(id)")
+        # Leaf scans made in LEAF_DEMO_MODE are flagged so the dashboard labels them.
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(leaf_scans)")]
+        if "demo" not in cols:
+            conn.execute("ALTER TABLE leaf_scans ADD COLUMN demo INTEGER NOT NULL DEFAULT 0")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_readings_device ON sensor_readings (device_id, id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_scans_device ON leaf_scans (device_id, id)")
 
@@ -165,12 +169,12 @@ def get_sensor_history(device_id, limit=200):
 
 # ── Leaf scans ─────────────────────────────────────────────────────────────────
 
-def add_leaf_scan(device_id, timestamp, disease, confidence, healthy, all_scores, image_b64):
+def add_leaf_scan(device_id, timestamp, disease, confidence, healthy, all_scores, image_b64, demo=False):
     with get_db() as conn:
         conn.execute(
-            "INSERT INTO leaf_scans (device_id, timestamp, disease, confidence, healthy, all_scores, image_b64) "
-            "VALUES (?,?,?,?,?,?,?)",
-            (device_id, timestamp, disease, confidence, int(healthy), json.dumps(all_scores), image_b64),
+            "INSERT INTO leaf_scans (device_id, timestamp, disease, confidence, healthy, all_scores, image_b64, demo) "
+            "VALUES (?,?,?,?,?,?,?,?)",
+            (device_id, timestamp, disease, confidence, int(healthy), json.dumps(all_scores), image_b64, int(demo)),
         )
 
 
@@ -184,4 +188,5 @@ def get_latest_leaf_scan(device_id):
     scan = dict(row)
     scan["all_scores"] = json.loads(scan["all_scores"] or "{}")
     scan["healthy"] = bool(scan["healthy"])
+    scan["demo"] = bool(scan["demo"])
     return scan

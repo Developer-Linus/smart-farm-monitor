@@ -115,6 +115,9 @@ secrets.json
 credentials.json
 
 # -----------------------------------------------------------------------------
+# ESP32 secrets (generated from esp32/.env by esp32/make_secrets.py)
+esp32/**/secrets.h
+
 # Arduino build output
 # -----------------------------------------------------------------------------
 esp32/**/.cache/

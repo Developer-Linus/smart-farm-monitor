@@ -81,10 +81,11 @@ const DISEASES = {
 export function leafStatus(result) {
   if (!result) return null
   const key = String(result.disease || '').toLowerCase().replace(/_/g, ' ').trim()
-  if (result.healthy) return { tone: 'good', healthy: true, name: 'Healthy', steps: [] }
+  const demo = !!result.demo   // sample result from LEAF_DEMO_MODE, not the model
+  if (result.healthy) return { tone: 'good', healthy: true, name: 'Healthy', steps: [], demo }
   const info = DISEASES[key]
   if (!info) return { tone: 'idle', unavailable: true }   // e.g. "Model not loaded"
-  return { tone: 'bad', healthy: false, ...info }
+  return { tone: 'bad', healthy: false, ...info, demo }
 }
 
 export function certaintyText(confidence) {
@@ -128,7 +129,7 @@ export function buildSummary({ device, soil, temp, hum, irrigationOn, irrigation
   if (leaf && !leaf.healthy && !leaf.unavailable) {
     issues.push({
       tone: 'bad',
-      title: `Disease found: ${leaf.name}`,
+      title: `Disease found: ${leaf.name}${leaf.demo ? ' (demo)' : ''}`,
       text: 'See "Plant health" below for what to do.',
     })
   }

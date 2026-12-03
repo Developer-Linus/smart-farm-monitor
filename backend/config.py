@@ -46,6 +46,12 @@ PLACES_DAILY_CAP        = int(os.environ.get("PLACES_DAILY_CAP", "150"))
 PLACES_SEARCH_RADIUS_M  = 25000   # matches the frontend's search radius
 PLACES_CACHE_SECONDS    = 3600    # reuse results for the same ~1 km area for 1 hour
 
+# ── Leaf demo mode (presentations / testing only) ─────────────────────────────
+# When on, a leaf image sent with an "X-Demo-Leaf: healthy|diseased" header (the
+# simulator sends it; real devices never do) gets a sample result marked as a
+# demo instead of a model prediction. Off unless LEAF_DEMO_MODE=1 is set.
+LEAF_DEMO_MODE = os.environ.get("LEAF_DEMO_MODE", "").strip().lower() in ("1", "true", "yes")
+
 # ── Paths ──────────────────────────────────────────────────────────────────────
 BASE_DIR      = os.path.dirname(__file__)
 DATABASE_PATH = os.path.join(BASE_DIR, "farm.db")

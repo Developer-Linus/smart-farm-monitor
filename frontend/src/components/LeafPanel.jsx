@@ -46,7 +46,13 @@ const LeafPanel = memo(function LeafPanel({ leafResult, leafImageB64 }) {
                   {leaf.healthy ? 'Your plants look healthy' : leaf.name}
                 </span>
               </div>
-              <p className="text-sm text-slate-600 mt-2">{certaintyText(leafResult.confidence)}</p>
+              {leaf.demo ? (
+                <p className="mt-2 inline-block rounded-lg bg-amber-100 border border-amber-300 px-3 py-1 text-sm font-semibold text-amber-900">
+                  Demo result: sample data, not a real check of your plants
+                </p>
+              ) : (
+                <p className="text-sm text-slate-600 mt-2">{certaintyText(leafResult.confidence)}</p>
+              )}
 
               {!leaf.healthy && (
                 <div className="mt-3">
