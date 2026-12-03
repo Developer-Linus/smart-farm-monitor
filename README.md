@@ -1,6 +1,10 @@
-# Smart Farm Monitor
+<p align="center">
+  <img src="frontend/public/logo/digicare-horizontal-color.svg" alt="Digicare Smart Farming" width="420">
+</p>
 
-An end-to-end IoT system for tomato farmers that combines real-time sensor monitoring, AI-powered leaf disease detection, and automated irrigation control. The ESP32-CAM hardware sends data to a Flask backend, which runs a TensorFlow Lite model and serves a React dashboard.
+# Digicare Smart Farming
+
+Digicare Smart Farming is an end-to-end IoT system for tomato farmers that combines real-time sensor monitoring, AI-powered leaf disease detection, and automated irrigation control. The ESP32-CAM hardware sends data to a Flask backend, which runs a TensorFlow Lite model and serves a React dashboard.
 
 ---
 
@@ -23,13 +27,13 @@ An end-to-end IoT system for tomato farmers that combines real-time sensor monit
 
 ## Features
 
-- **Live sensor dashboard** - temperature, humidity, and soil moisture updated every 3 seconds
-- **AI leaf disease detection** - MobileNetV2 model identifies tomato leaf conditions from ESP32-CAM images
-- **Automated irrigation** - pump control based on configurable soil moisture thresholds
-- **Manual irrigation override** - turn the pump on or off directly from the dashboard
-- **Alert system** - instant warnings when sensor readings exceed safe thresholds
-- **Sensor history charts** - interactive graphs showing trends over time
-- **Agrovet finder** - locates the nearest agricultural supply stores using your GPS position
+- **Farmer-friendly dashboard** - one plain-language headline tells the farmer what matters most ("Your crops need water", "Everything looks good"), with colour-coded soil, temperature and air tiles that show words first and numbers second. Works well on a phone.
+- **Live sensor monitoring** - temperature, humidity and soil moisture refresh every 3 seconds, with a warning when the farm device stops sending data
+- **AI leaf disease detection** - a MobileNetV2 model identifies tomato leaf conditions from ESP32-CAM images and shows the disease in plain words with numbered "What to do" steps
+- **Automated irrigation** - the pump switches on by itself when the soil gets dry (configurable threshold)
+- **Manual watering** - large Start / Stop watering buttons that override automatic mode
+- **Agrovet finder** - finds nearby agrovets with Google Places (when an API key is set) and OpenStreetMap, shows them on a map, and opens turn-by-turn directions in Google Maps
+- **Sensor history charts** - trends over time, folded away under "History" for advanced users
 - **User authentication** - secure login and registration with hashed passwords
 
 ---
@@ -138,7 +142,24 @@ git clone <repository-url>
 cd smart_farm
 ```
 
-### 2. Run the start script
+### 2. (Optional) Add a Google Places API key
+
+The agrovet finder always searches OpenStreetMap. Many small agrovets are missing there, so it can also search Google Places, which usually finds far more stores. This step is optional: without a key the app still works, using OpenStreetMap only.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), select or create a project and link a billing account to it. Google requires billing even for usage inside the free monthly allowance.
+2. Under **APIs & Services > Library**, enable **Places API (New)**. The older "Places API" will not work.
+3. Under **APIs & Services > Credentials**, click **Create credentials > API key**. Edit the key and, under **API restrictions**, allow only **Places API (New)**.
+4. Create `backend/.env` and add the key:
+
+   ```env
+   GOOGLE_PLACES_API_KEY=your-key-here
+   ```
+
+`backend/.env` is listed in `.gitignore`, so the key is never committed. The key stays on the server and is never sent to the browser.
+
+**Cost control:** each search uses one Text Search request. The backend allows at most 150 Google requests per day (about 4,500 a month, inside Google's free monthly allowance) and reuses results for the same area for an hour. When the daily limit is reached, the app falls back to OpenStreetMap until the next day (UTC). As a second safeguard, set a daily quota for Places API (New) in the Cloud Console and a budget alert on the billing account.
+
+### 3. Run the start script
 
 **Linux / macOS:**
 
@@ -171,7 +192,7 @@ Both scripts handle everything automatically:
 6. Check for the TFLite model (converts from `.h5` if needed)
 7. Start the Flask server
 
-### 3. Open the app
+### 4. Open the app
 
 Go to **<http://localhost:5000>** in your browser. Create an account on the landing page, then sign in to access the dashboard.
 
@@ -387,6 +408,7 @@ All endpoints are prefixed with `/api/`.
 | GET | `/api/status` | Latest sensor values, leaf result, and alerts |
 | GET | `/api/history` | Last 200 sensor readings |
 | POST | `/api/irrigation/toggle` | Manual irrigation control |
+| GET | `/api/agrovets?lat=..&lon=..` | Nearby agrovets from Google Places (daily-capped, cached per ~1 km area for an hour) |
 
 **Irrigation toggle body:**
 
@@ -395,6 +417,21 @@ All endpoints are prefixed with `/api/`.
 ```
 
 Set `auto: true` to return to automatic mode based on soil moisture.
+
+**Agrovets response:**
+
+```json
+{
+  "places": [
+    { "place_id": "...", "name": "Jumbo Agrovet Limited", "lat": -1.284, "lon": 36.826,
+      "address": "Haile Selassie Ave, Nairobi, Kenya", "maps_url": "https://maps.google.com/?cid=..." }
+  ],
+  "cached": false,
+  "usage": { "used": 12, "cap": 150, "remaining": 138 }
+}
+```
+
+When Google cannot be used, `places` is empty and `reason` says why: `not_configured` (no API key), `daily_limit`, `google_error` or `network_error`. The dashboard then shows OpenStreetMap results only.
 
 ---
 
@@ -412,20 +449,33 @@ HUMIDITY_ALERT_LOW  = 40    # %
 # History
 MAX_HISTORY_RECORDS = 200   # readings kept in memory
 
+# Google Places (agrovet finder)
+PLACES_DAILY_CAP       = 150     # max Google requests per day, all users together
+PLACES_SEARCH_RADIUS_M = 25000   # search radius in metres
+PLACES_CACHE_SECONDS   = 3600    # reuse results for the same ~1 km area
+
 # Server
 HOST  = "0.0.0.0"
 PORT  = 5000
 DEBUG = False
 ```
 
-**Setting a secure secret key for production:**
+**Environment variables** are read from the shell or from `backend/.env` (shell values win):
 
-```bash
-export SECRET_KEY="your-long-random-secret-key"
-./start.sh
+| Variable | Purpose |
+| --- | --- |
+| `SECRET_KEY` | Signs login sessions. If not set, a development key is used: always set it in production. |
+| `GOOGLE_PLACES_API_KEY` | Enables Google Places in the agrovet finder (see Quick Start, step 2). |
+| `PLACES_DAILY_CAP` | Overrides the daily Google request limit (default 150). |
+
+Example `backend/.env`:
+
+```env
+SECRET_KEY=your-long-random-secret-key
+GOOGLE_PLACES_API_KEY=your-key-here
 ```
 
-If `SECRET_KEY` is not set, a default development key is used. Always set it in production.
+The farmer-facing messages on the dashboard use the same thresholds. They are set in `frontend/src/lib/farmStatus.js`; if you change the thresholds in `config.py`, change them there too.
 
 ---
 
@@ -437,8 +487,8 @@ If `SECRET_KEY` is not set, a default development key is used. Always set it in 
 | Firmware | Arduino (C++) |
 | Backend | Python 3, Flask, SQLite |
 | AI model | TensorFlow, MobileNetV2, TensorFlow Lite |
-| Frontend | React 18, Vite, TailwindCSS |
+| Frontend | React 19, Vite, TailwindCSS |
 | Charts | Recharts |
-| Maps | Leaflet, OpenStreetMap, Nominatim |
+| Maps | Leaflet, OpenStreetMap, Nominatim, Google Places API (New) |
 | Icons | Lucide React |
 | Training dataset | PlantVillage (Kaggle) |
