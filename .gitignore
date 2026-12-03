@@ -44,6 +44,10 @@ backend/farm.db
 *.db
 *.sqlite
 *.sqlite3
+# SQLite temporary files created next to farm.db while it is being written
+*.db-journal
+*.db-wal
+*.db-shm
 
 # -----------------------------------------------------------------------------
 # AI model files (large binaries — store in cloud storage or Git LFS)
